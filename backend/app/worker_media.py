@@ -1,8 +1,12 @@
 import os
 import re
+import gc
 import time
 import subprocess
 import json
+import tempfile
+from html import escape
+from .media_guard import serialized_media
 from typing import List, Tuple, Dict, Any, Optional, Callable
 
 WATCH_FLOW = os.getenv("WATCH_FLOW_DIR", "/app/assets/watch/flow")
@@ -79,34 +83,33 @@ def sync_subtitles_to_segments(
     return synced
 
 
-def remove_silence(input_video: str, output_video: str, noise_db: str = "-35dB", duration: float = 0.4) -> Dict[str, Any]:
-    """Uses FFmpeg silencedetect to detect silence and trim silent segments."""
-    cmd = [
-        "ffmpeg", "-y", "-i", input_video,
-        "-af", f"silencedetect=noise={noise_db}:d={duration}",
-        "-f", "null", "-",
-    ]
-    result = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    dur_match = re.search(r"Duration:\s*(\d+):(\d+):([0-9.]+)", result.stderr or "")
-    total_dur = 0.0
-    if dur_match:
-        h, m, s = int(dur_match.group(1)), int(dur_match.group(2)), float(dur_match.group(3))
-        total_dur = h * 3600 + m * 60 + s
-
-    kept = parse_silence_intervals(result.stderr or "", total_dur) if total_dur > 0 else []
-    if len(kept) <= 1:
-        subprocess.run(["ffmpeg", "-y", "-i", input_video, "-c", "copy", output_video], check=False)
+@serialized_media
+def remove_silence(input_video: str, output_video: str, noise_db: str = "-35dB", duration: float = .4):
+    analysis = subprocess.run(["ffmpeg", "-hide_banner", "-i", input_video, "-af",
+        f"silencedetect=noise={noise_db}:d={duration}", "-f", "null", "-"], capture_output=True, text=True, timeout=120)
+    if analysis.returncode:
+        return {"success": False, "error": analysis.stderr[-500:], "kept_segments": []}
+    total = float(json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", input_video], timeout=10))["format"]["duration"])
+    kept = parse_silence_intervals(analysis.stderr, total)
+    if not kept or len(kept) > 128:
+        return {"success": False, "error": "No audible segments or too many cuts for automatic processing", "kept_segments": kept}
+    os.makedirs(os.path.dirname(os.path.abspath(output_video)), exist_ok=True)
+    if len(kept) == 1 and kept[0][0] == 0 and abs(kept[0][1]-total) < .01:
+        command = ["ffmpeg", "-v", "error", "-y", "-i", input_video, "-c", "copy", output_video]
     else:
-        select_expr = "+".join(f"between(t,{s},{e})" for s, e in kept)
-        vf = f"select='{select_expr}',setpts=N/FRAME_RATE/TB"
-        af = f"aselect='{select_expr}',asetpts=N/SR/TB"
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", input_video, "-vf", vf, "-af", af, "-c:v", "libx264", "-c:a", "aac", output_video],
-            check=False,
-        )
-    return {"kept_segments": kept, "total_duration": total_dur}
+        filters, inputs = [], []
+        for index, (start, end) in enumerate(kept):
+            filters.append(f"[0:v]trim=start={start}:end={end},setpts=PTS-STARTPTS[v{index}]")
+            filters.append(f"[0:a]atrim=start={start}:end={end},asetpts=PTS-STARTPTS,afade=t=in:d=0.01,afade=t=out:st={max(0,end-start-.01)}:d=0.01[a{index}]")
+            inputs += [f"[v{index}]", f"[a{index}]"]
+        filters.append("".join(inputs)+f"concat=n={len(kept)}:v=1:a=1[v][a]")
+        command = ["ffmpeg", "-v", "error", "-y", "-i", input_video, "-filter_complex", ";".join(filters),
+                   "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", output_video]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+    return {"success": result.returncode == 0 and os.path.isfile(output_video), "error": result.stderr[-500:], "kept_segments": kept, "total_duration": total}
 
 
+@serialized_media
 def upscale_video(input_video: str, output_video: str, resolution: str = "1080p") -> str:
     """Upscales video using FFmpeg lanczos filter to 720p, 1080p, 2K, or 4K."""
     w, h = RESOLUTION_MAP.get(resolution, (1920, 1080))
@@ -136,10 +139,12 @@ def scan_watch_folders() -> Dict[str, List[str]]:
 def export_davinci_fcpxml(project_id: str, title: str, subtitles: List[Dict[str, Any]], resolution: str = "1080p") -> str:
     """Generates a DaVinci Resolve compatible FCPXML timeline string."""
     w, h = RESOLUTION_MAP.get(resolution, (1920, 1080))
+    title = escape(title, quote=True)
+    project_id = escape(project_id, quote=True)
     markers = []
     for idx, sub in enumerate(subtitles, 1):
         start = float(sub.get("start", 0.0))
-        text = str(sub.get("text", "")).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        text = escape(str(sub.get("text", "")), quote=True)
         markers.append(f'      <marker start="{start:.2f}s" duration="0.1s" value="Sub {idx}: {text}"/>')
     markers_xml = "\n".join(markers)
     return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -166,8 +171,7 @@ def export_davinci_fcpxml(project_id: str, title: str, subtitles: List[Dict[str,
 
 
 def _format_srt_time(seconds: float) -> str:
-    ms = int(round((seconds - int(seconds)) * 1000))
-    total = int(seconds)
+    total, ms = divmod(max(0, int(round(seconds * 1000))), 1000)
     h, rem = divmod(total, 3600)
     m, s = divmod(rem, 60)
     return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
@@ -200,6 +204,7 @@ def _has_audio_stream(video_path: str) -> bool:
         return False
 
 
+@serialized_media
 def transcribe_video_to_subtitles(
     video_path: str,
     model_size: str = "tiny",
@@ -208,6 +213,7 @@ def transcribe_video_to_subtitles(
     """Extracts subtitles from video/audio using local faster-whisper."""
     if not os.path.exists(video_path):
         return {"success": False, "subtitles": [], "error": "Video file not found"}
+    model = None
     try:
         from faster_whisper import WhisperModel
         model = WhisperModel(model_size, device="cpu", compute_type="int8")
@@ -226,6 +232,10 @@ def transcribe_video_to_subtitles(
         return {"success": True, "subtitles": subs, "language": getattr(info, "language", language or "auto")}
     except Exception as e:
         return {"success": False, "subtitles": [], "error": str(e)}
+    finally:
+        if model is not None:
+            del model
+        gc.collect()
 
 
 def run_ffmpeg_with_progress(
@@ -241,34 +251,41 @@ def run_ffmpeg_with_progress(
     total_us = max(1.0, total_duration * 1_000_000.0)
     last_stderr = ""
 
-    for attempt in range(max_retries):
-        proc = subprocess.Popen(
-            progress_cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
-        )
-        last_update = 0.0
-        if proc.stdout:
-            for line in proc.stdout:
-                line = line.strip()
-                if line.startswith("out_time_us="):
-                    try:
-                        us = float(line.split("=", 1)[1])
-                        pct = min(99, max(1, int((us / total_us) * 100)))
-                        now = time.monotonic()
-                        if now - last_update >= 1.0:
-                            last_update = now
-                            if on_progress:
-                                on_progress(pct)
-                            elif job_id:
-                                from .db import update_job
-                                update_job(job_id, status="processing", progress=pct)
-                    except ValueError:
-                        pass
-        stderr_out = proc.stderr.read() if proc.stderr else ""
-        rc = proc.wait()
+    for attempt in range(max_retries + 1):
+        # A file avoids stderr pipe backpressure while stdout streams progress.
+        with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as error_log:
+            proc = subprocess.Popen(
+                progress_cmd, stdout=subprocess.PIPE, stderr=error_log,
+                text=True, bufsize=1,
+            )
+            last_update = 0.0
+            try:
+                if proc.stdout:
+                    for line in proc.stdout:
+                        if line.startswith("out_time_us="):
+                            try:
+                                us = float(line.split("=", 1)[1])
+                            except ValueError:
+                                continue
+                            pct = min(99, max(1, int((us / total_us) * 100)))
+                            now = time.monotonic()
+                            if now - last_update >= 1.0:
+                                last_update = now
+                                if on_progress:
+                                    on_progress(pct)
+                                elif job_id:
+                                    from .db import update_job
+                                    update_job(job_id, status="processing", progress=pct)
+                rc = proc.wait()
+            except BaseException:
+                proc.kill()
+                proc.wait()
+                raise
+            finally:
+                if proc.stdout:
+                    proc.stdout.close()
+            error_log.seek(0)
+            stderr_out = error_log.read()
         if rc == 0:
             if on_progress:
                 on_progress(99)
@@ -278,7 +295,7 @@ def run_ffmpeg_with_progress(
             return subprocess.CompletedProcess(progress_cmd, 0, stdout="", stderr=stderr_out)
 
         last_stderr = stderr_out
-        if attempt < max_retries - 1:
+        if attempt < max_retries:
             time.sleep(2 ** attempt)  # 1s, 2s exponential backoff
 
     return subprocess.CompletedProcess(progress_cmd, 1, stdout="", stderr=last_stderr)
@@ -296,8 +313,17 @@ def render_project_video(
     ducking_ratio: float = 6.0,
     bgm_volume: float = 0.35,
     job_id: Optional[str] = None,
+    corrections: Optional[Dict[str, Any]] = None,
+    reference: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Renders final MP4 video with uploaded/watch-folder clip, BGM sidechaincompress ducking, subtitles, and upscale."""
+    corrections = corrections or {}
+    reference = reference or {}
+    subtitles = [dict(sub) for sub in subtitles]
+    if corrections.get("resync_subtitles") and reference.get("subtitles"):
+        refs = reference["subtitles"]
+        if len(refs) == len(subtitles) and all(str(a.get("text", "")).strip() == str(b.get("text", "")).strip() for a,b in zip(subtitles, refs)):
+            subtitles = [{**sub, "start": ref["start"], "end": ref["end"]} for sub, ref in zip(subtitles, refs)]
     out_dir = output_dir or OUTPUT_VIDEOS
     os.makedirs(out_dir, exist_ok=True)
     output_video = os.path.join(out_dir, f"{project_id}.mp4")
@@ -317,19 +343,41 @@ def render_project_video(
     has_music = len(watch["music_tracks"]) > 0
     source_has_audio = bool(primary_clip and _has_audio_stream(primary_clip))
 
+    if primary_clip:
+        if corrections.get("remove_silence") and source_has_audio:
+            normalized_source = primary_clip
+            if corrections.get("normalize_audio"):
+                normalized_source = os.path.join(out_dir, f"{project_id}_pre_normalized.mp4")
+                normalized = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", primary_clip, "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1:LRA=11", "-c:a", "aac", normalized_source], capture_output=True, text=True, timeout=120)
+                if normalized.returncode:
+                    return {"success": False, "stderr": normalized.stderr[-500:]}
+            trimmed_path = os.path.join(out_dir, f"{project_id}_trimmed.mp4")
+            trimmed = remove_silence(normalized_source, trimmed_path)
+            if not trimmed["success"]:
+                return {"success": False, "stderr": trimmed["error"]}
+            primary_clip = trimmed_path
+            subtitles = sync_subtitles_to_segments(subtitles, trimmed["kept_segments"])
+            if reference.get("subtitles"):
+                reference = {**reference, "subtitles": sync_subtitles_to_segments(reference["subtitles"], trimmed["kept_segments"])}
+        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", primary_clip], capture_output=True, text=True, timeout=10)
+        if probe.returncode:
+            return {"success": False, "stderr": probe.stderr[-500:]}
+        duration = float(json.loads(probe.stdout)["format"]["duration"])
+
     srt_path = os.path.join(out_dir, f"{project_id}.srt")
     write_srt_file(subtitles, srt_path)
 
-    srt_escaped = srt_path.replace("\\", "/").replace(":", "\\:")
-    fonts_escaped = FONTS_DIR.replace("\\", "/").replace(":", "\\:")
+    from .subtitle_renderer import write_ass, filter_path
+    ass_path = os.path.join(out_dir, f"{project_id}.ass")
+    layout = write_ass(ass_path, subtitles, overlay, w, h, FONTS_DIR, safe=bool(corrections.get("safe_subtitles")), duration=duration)
     vf_parts = [f"scale=w={w}:h={h}:flags=lanczos"]
-    if subtitles:
-        vf_parts.append(f"subtitles='{srt_escaped}':fontsdir='{fonts_escaped}'")
+    if layout["event_count"]:
+        vf_parts.append(f"ass=filename='{filter_path(ass_path)}':fontsdir='{filter_path(FONTS_DIR)}'")
     vf = ",".join(vf_parts)
 
     cmd = ["ffmpeg", "-y"]
     if primary_clip:
-        cmd += ["-stream_loop", "-1", "-t", str(duration), "-i", primary_clip]
+        cmd += ["-t", str(duration), "-i", primary_clip]
     else:
         cmd += ["-f", "lavfi", "-t", str(duration), "-i", f"color=c=0x0f172a:s={w}x{h}:r=30"]
 
@@ -355,6 +403,13 @@ def render_project_video(
     else:
         cmd += ["-map", "0:v:0", "-map", "1:a:0"]
 
+    if corrections.get("normalize_audio"):
+        normalizer = "loudnorm=I=-14:TP=-1:LRA=11"
+        if "-filter_complex" in cmd:
+            index = cmd.index("-filter_complex") + 1
+            cmd[index] = cmd[index].replace("[aout]", "[pre_normalize]") + f";[pre_normalize]{normalizer}[aout]"
+        else:
+            cmd += ["-af", normalizer]
     cmd += [
         "-vf", vf,
         "-c:v", "libx264", "-preset", "ultrafast", "-crf", "22", "-pix_fmt", "yuv420p",
@@ -362,11 +417,13 @@ def render_project_video(
         output_video,
     ]
     proc = run_ffmpeg_with_progress(cmd, total_duration=duration, job_id=job_id or project_id)
-    if proc.returncode != 0 and subtitles:
-        cmd_fallback = [c if c != vf else f"scale=w={w}:h={h}:flags=lanczos" for c in cmd]
-        proc = run_ffmpeg_with_progress(cmd_fallback, total_duration=duration, job_id=job_id or project_id)
 
     return {
+        **layout,
+        "effective_subtitles": subtitles,
+        "effective_reference": reference,
+        "applied_corrections": dict(corrections),
+        "placeholder_source": primary_clip is None,
         "project_id": project_id,
         "output_video": output_video,
         "resolution": resolution,
@@ -379,13 +436,33 @@ def render_project_video(
     }
 
 
-if __name__ == "__main__":
-    import time
-    print("FlowForge Media Worker initialized and running...", flush=True)
-    os.makedirs(WATCH_FLOW, exist_ok=True)
-    os.makedirs(WATCH_MUSIC, exist_ok=True)
-    os.makedirs(FONTS_DIR, exist_ok=True)
-    os.makedirs(OUTPUT_VIDEOS, exist_ok=True)
+def worker_loop():
+    from .db import init_db, claim_next_render, recover_interrupted_renders, update_job
+    from .main import _execute_render_task
+    from .media_guard import media_slot
+    init_db()
+    with media_slot():
+        recover_interrupted_renders()
+    print("FlowForge durable media worker running", flush=True)
+    heartbeat = os.path.join(os.getenv("DATA_DIR", "/app/data"), "worker.heartbeat")
+    def pulse():
+        while True:
+            with open(heartbeat, "w", encoding="utf-8") as marker:
+                marker.write(str(time.time()))
+            time.sleep(5)
+    import threading
+    threading.Thread(target=pulse, daemon=True).start()
     while True:
         scan_watch_folders()
-        time.sleep(10)
+        with media_slot():
+            job = claim_next_render()
+            if job:
+                try:
+                    _execute_render_task(job["id"], job["render_resolution"])
+                except Exception as error:
+                    update_job(job["id"], status="failed", progress=100, error_message=str(error))
+        time.sleep(1)
+
+
+if __name__ == "__main__":
+    worker_loop()

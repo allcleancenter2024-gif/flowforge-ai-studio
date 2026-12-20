@@ -1,7 +1,7 @@
 import os
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
-from sqlalchemy import create_engine, Column, String, Integer, Text, DateTime
+from sqlalchemy import create_engine, Column, String, Integer, Text, DateTime, inspect, text, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 DATA_DIR = os.getenv("DATA_DIR", "/app/data")
@@ -17,8 +17,16 @@ def _get_database_url() -> str:
 
 
 DATABASE_URL = _get_database_url()
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+connect_args = {"check_same_thread": False, "timeout": 30.0} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args, future=True)
+
+if DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _set_sqlite_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA busy_timeout=30000;")
+        cursor.close()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 Base = declarative_base()
 
@@ -39,10 +47,15 @@ class Job(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow)
 
+    render_resolution = Column(String(16), nullable=True)
+    retry_count = Column(Integer, nullable=False, default=0)
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "id": self.id,
             "filename": self.filename,
+            "render_resolution": self.render_resolution,
+            "retry_count": self.retry_count,
             "status": self.status,
             "progress": self.progress,
             "llm_provider": self.llm_provider,
@@ -59,6 +72,13 @@ def init_db() -> None:
         if db_dir:
             os.makedirs(db_dir, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    # Additive migration preserves databases created by v1.2.
+    columns = {column["name"] for column in inspect(engine).get_columns("jobs")}
+    with engine.begin() as connection:
+        for name, definition in (("render_resolution", "VARCHAR(16)"),
+                                 ("retry_count", "INTEGER NOT NULL DEFAULT 0")):
+            if name not in columns:
+                connection.execute(text(f"ALTER TABLE jobs ADD COLUMN {name} {definition}"))
 
 
 def create_job(
@@ -93,12 +113,16 @@ def create_job(
         return job.to_dict()
 
 
+_UNSET = object()
+
+
 def update_job(
     job_id: str,
     status: Optional[str] = None,
     progress: Optional[int] = None,
     llm_provider: Optional[str] = None,
-    error_message: Optional[str] = None,
+    error_message=_UNSET,
+    retry_count: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
     with SessionLocal() as db:
         job = db.get(Job, job_id)
@@ -110,8 +134,10 @@ def update_job(
             job.progress = max(0, min(100, int(progress)))
         if llm_provider is not None:
             job.llm_provider = llm_provider
-        if error_message is not None:
+        if error_message is not _UNSET:
             job.error_message = error_message
+        if retry_count is not None:
+            job.retry_count = retry_count
         job.updated_at = _utcnow()
         db.commit()
         db.refresh(job)
@@ -128,3 +154,37 @@ def get_job(job_id: str) -> Optional[Dict[str, Any]]:
     with SessionLocal() as db:
         job = db.get(Job, job_id)
         return job.to_dict() if job else None
+
+
+def enqueue_render(job_id: str, resolution: str) -> Dict[str, Any]:
+    with SessionLocal() as db:
+        count = db.query(Job).filter(Job.id == job_id, Job.status.notin_(["queued", "processing"])).update({
+            Job.status: "queued", Job.progress: 0, Job.render_resolution: resolution,
+            Job.retry_count: 0, Job.error_message: None, Job.updated_at: _utcnow(),
+        }, synchronize_session=False)
+        if not count:
+            raise ValueError("Job missing or already queued/processing")
+        db.commit()
+    return get_job(job_id)
+
+
+def claim_next_render() -> Optional[Dict[str, Any]]:
+    with SessionLocal() as db:
+        job = db.query(Job).filter(Job.status == "queued", Job.render_resolution.isnot(None)).order_by(Job.updated_at).first()
+        if job is None:
+            return None
+        job_id = job.id
+        count = db.query(Job).filter(Job.id == job_id, Job.status == "queued").update({
+            Job.status: "processing", Job.updated_at: _utcnow(),
+        }, synchronize_session=False)
+        db.commit()
+        return get_job(job_id) if count else None
+
+
+def recover_interrupted_renders() -> None:
+    # Caller holds the shared media slot, so no live renderer is overwritten.
+    with SessionLocal() as db:
+        db.query(Job).filter(Job.status == "processing", Job.render_resolution.isnot(None)).update({
+            Job.status: "queued", Job.updated_at: _utcnow(),
+        }, synchronize_session=False)
+        db.commit()
