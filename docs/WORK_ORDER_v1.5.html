@@ -1,0 +1,60 @@
+﻿<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowForge AI Studio · 작업 지시서 v1.5</title>
+<style>
+:root{--bg:#0f1220;--card:#181c2f;--tx:#e6e8f2;--mu:#9aa0b8;--ac:#6c8cff;--p0:#ff5d73;--p1:#ffb84d;--p2:#4dd4a0}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Malgun Gothic',sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:24px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;border-bottom:1px solid #2a2f4a}
+h1{margin:0;font-size:1.4rem}.sub{color:var(--mu);font-size:.9rem}
+.btn{background:var(--ac);color:#fff;border:0;padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+main{padding:24px;max-width:1200px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.card{background:var(--card);border-radius:12px;padding:18px}
+.kpi b{font-size:1.8rem;display:block}.bar{height:10px;background:#2a2f4a;border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),var(--p2))}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:20px}
+.tag{font-size:.75rem;padding:2px 8px;border-radius:20px;font-weight:700;color:#111}
+.P0{background:var(--p0)}.P1{background:var(--p1)}.P2{background:var(--p2)}
+.task h3{margin:8px 0;font-size:1.05rem}.task p{margin:4px 0;color:var(--mu);font-size:.9rem}
+.task label{display:flex;gap:8px;align-items:center;margin-top:10px;cursor:pointer}
+.filters{margin:20px 0 0;display:flex;gap:8px;flex-wrap:wrap}.filters button{background:#2a2f4a;color:var(--tx);border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+.filters button.on{background:var(--ac)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #2a2f4a;text-align:left}
+h2{margin-top:32px}
+</style></head><body>
+<header><div><h1>🎬 FlowForge AI Studio — 작업 지시서 v1.5</h1><div class="sub">기준 v1.4.0 (0fb0dfc) → 목표 v1.5.0 · 2026-12-21</div></div>
+<div><button class="btn" onclick="dl('md')">⬇ MD 다운로드</button> <button class="btn" onclick="dl('html')">⬇ HTML 다운로드</button></div></header>
+<main>
+<div class="grid">
+<div class="card kpi">핵심 기능<b>~88%</b><div class="bar"><i style="width:88%"></i></div></div>
+<div class="card kpi">자동 테스트<b>50 + 6</b><span class="sub">pytest + UI 계약 통과</span></div>
+<div class="card kpi">v1.5 작업 진행<b id="pct">0%</b><div class="bar"><i id="pbar" style="width:0"></i></div></div>
+<div class="card kpi">남은 작업<b id="left">9</b><span class="sub">P0 3 · P1 3 · P2 3</span></div>
+</div>
+<div class="filters"><button class="on" onclick="f('all',this)">전체</button><button onclick="f('P0',this)">P0</button><button onclick="f('P1',this)">P1</button><button onclick="f('P2',this)">P2</button></div>
+<div class="tasks" id="tasks"></div>
+<h2>📅 권장 일정</h2>
+<div class="card"><table><tr><th>주차</th><th>작업</th></tr><tr><td>1주차</td><td>T0 · T1 · T2</td></tr><tr><td>2주차</td><td>T3 · T4 · T5</td></tr><tr><td>3주차</td><td>T6 · T7 · T8</td></tr></table></div>
+<h2>⚠️ 위험 요소</h2>
+<div class="card"><p>• 휴리스틱 점수 오탐 → T6 임계값 조정</p><p>• EXE 백신 오탐 → 코드 서명이나 예외 등록 안내</p><p>• 단일 워커 병목 → v1.6 과제로 이월</p></div>
+<h2>✅ 완료 정의</h2><div class="card">T0~T5 보고서 작성 · pytest 전체 통과 · v1.5.0 태그와 EXE 배포 완료</div>
+</main>
+<script>
+const T=[
+["T0","P0","개발 환경 정리","Orca 훅 수정, Whisper 모델 캐시 재다운로드","에이전트 도구 정상, 모델 파일 읽기 가능"],
+["T1","P0","저장소 위생 점검",".env·pytest_tmp·pycache·db·outputs 추적 해제","git ls-files에 비밀·캐시 없음, 키 교체"],
+["T2","P0","원본 영상 E2E 검증","업로드→무음 제거→STT→자막→렌더→QC","원본 3개 이상 PASS 또는 사유 기록"],
+["T3","P1","Windows EXE 인수 검증","클린 PC에서 FFmpeg 자동 설치, 진단, 폰트","렌더와 한글 폰트 정상"],
+["T4","P1","Resolve FCPXML 가져오기","Resolve 18 이상 Import Timeline","마커·컷 정상, 오류 0"],
+["T5","P1","Android PWA 실기기","LAN/Tailscale 접속, 설치, SSE, 오프라인","전 항목 동작"],
+["T6","P2","QC 휴리스틱 튜닝","선명도·정책 점수 임계값 조정","오탐/미탐 표, 회귀 테스트 유지"],
+["T7","P2","운영 한계 문서화","단일 워커, ASR 한계, 백업·복구","README 반영"],
+["T8","P2","v1.5.0 릴리스","버전 갱신, 테스트, 태그, EXE 재빌드","태그와 완료 보고서"]];
+const K='ff_wo15',st=JSON.parse(localStorage.getItem(K)||'{}');
+function r(flt='all'){document.getElementById('tasks').innerHTML=T.filter(t=>flt=='all'||t[1]==flt).map(t=>`<div class="card task"><span class="tag ${t[1]}">${t[1]}</span> <b>${t[0]}</b><h3>${t[2]}</h3><p>📋 ${t[3]}</p><p>🎯 ${t[4]}</p><label><input type="checkbox" ${st[t[0]]?'checked':''} onchange="c('${t[0]}',this.checked)"> 완료</label></div>`).join('');u()}
+function c(id,v){st[id]=v;localStorage.setItem(K,JSON.stringify(st));u()}
+function u(){const d=T.filter(t=>st[t[0]]).length,p=Math.round(d/T.length*100);pct.textContent=p+'%';pbar.style.width=p+'%';left.textContent=T.length-d}
+function f(x,b){document.querySelectorAll('.filters button').forEach(e=>e.classList.remove('on'));b.classList.add('on');r(x)}
+function dl(t){let c,n,m;if(t=='html'){c='<!DOCTYPE html>'+document.documentElement.outerHTML;n='WORK_ORDER_v1.5.html';m='text/html'}else{c='# FlowForge AI Studio 작업 지시서 v1.5\n\n| ID | 우선순위 | 작업 | 내용 | 완료 기준 | 상태 |\n|---|---|---|---|---|---|\n'+T.map(t=>`| ${t[0]} | ${t[1]} | ${t[2]} | ${t[3]} | ${t[4]} | ${st[t[0]]?'완료':'대기'} |`).join('\n');n='WORK_ORDER_v1.5.md';m='text/markdown'}
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:m+';charset=utf-8'}));a.download=n;a.click()}
+r();
+</script></body></html>
