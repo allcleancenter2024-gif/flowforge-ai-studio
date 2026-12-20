@@ -82,7 +82,7 @@
 
 <script src="jobs-live.js"></script>
 <script>
-const API_BASE = ['3000', '3100', '80', ''].includes(window.location.port) ? '' : `http://${window.location.hostname}:8100`;
+const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8100' : '';
 const LABELS = {
     resolution_sharpness: '해상도 / 선명도',
     frame_stability: '프레임 안정성',

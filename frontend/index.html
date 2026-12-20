@@ -192,7 +192,7 @@
 </div>
 
 <script>
-const API_BASE = ['3000', '3100', '80', ''].includes(window.location.port) ? '' : `http://${window.location.hostname}:8100`;
+const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8100' : '';
 let currentProjectId = localStorage.getItem('flowforge_project_id') || '';
 
 async function init() {
