@@ -41,6 +41,7 @@
             <h1>FlowForge AI Studio</h1>
             <div style="margin-top:0.35rem;">
                 <span id="healthBadge" class="pill warn">연결 확인 중...</span>
+                <span id="ffmpegBadge" class="pill warn">FFmpeg 확인 중...</span>
                 <span id="activeProjBadge" class="pill">선택된 프로젝트 없음</span>
             </div>
         </div>
@@ -50,6 +51,17 @@
             <a href="review.html">최종 검수 플레이어</a>
         </nav>
     </header>
+
+    <div class="card" id="depsCard" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
+        <div>
+            <strong>시스템 의존성 & Windows 독립 실행 파일 (v1.4.0)</strong>
+            <div id="depsDetail" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;">의존성 상태 확인 중...</div>
+        </div>
+        <div class="row">
+            <button class="secondary" onclick="installFFmpeg()">FFmpeg 점검 / 자동 설치</button>
+            <button onclick="downloadExe()">Windows 실행 파일 (.exe) 다운로드</button>
+        </div>
+    </div>
 
     <div class="grid">
         <div class="card">
@@ -204,10 +216,39 @@ async function init() {
     } catch {
         document.getElementById('healthBadge').textContent = 'API 오프라인';
     }
+    await refreshDeps();
     await refreshProjects();
     await refreshFonts();
     await refreshWatch();
     if (currentProjectId) loadProjectDetails(currentProjectId);
+}
+
+async function refreshDeps() {
+    try {
+        const d = await fetch(`${API_BASE}/api/system/dependencies`).then(r => r.json());
+        const fb = document.getElementById('ffmpegBadge');
+        const ok = d.ffmpeg && d.ffmpeg.installed;
+        fb.textContent = ok ? 'FFmpeg: 설치됨' : 'FFmpeg: 미설치';
+        fb.className = 'pill ' + (ok ? 'ok' : 'warn');
+        document.getElementById('depsDetail').textContent =
+            `버전: v${d.version} · 실행파일: ${d.exe_filename} (${d.exe_available ? '다운로드 가능' : '미빌드'}) · FFmpeg: ${ok ? d.ffmpeg.ffmpeg_path : '설치 필요'}`;
+    } catch {}
+}
+
+async function installFFmpeg() {
+    document.getElementById('depsDetail').textContent = 'FFmpeg 점검 및 자동 설치 중...';
+    const res = await fetch(`${API_BASE}/api/system/install-ffmpeg`, { method: 'POST' }).then(r => r.json());
+    if (res.installed) {
+        alert(`FFmpeg 준비 완료 (${res.method}): ${res.ffmpeg_path}`);
+    } else {
+        const a = res.analysis || {};
+        alert(`FFmpeg 자동 설치 실패\n원인: ${a.cause || '알 수 없음'}\n\n해결 안내:\n${(a.guide || []).join('\n')}`);
+    }
+    refreshDeps();
+}
+
+function downloadExe() {
+    window.open(`${API_BASE}/api/system/download-exe`, '_blank');
 }
 
 async function refreshProjects() {

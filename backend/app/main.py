@@ -32,6 +32,8 @@ from .worker_media import (
 from .worker_qc import run_qc_check, MAX_RETRY_COUNT, persist_qc_result
 from .report_generator import generate_reports
 from .db import init_db, create_job, update_job, list_jobs, get_job, enqueue_render
+from .deps_manager import get_system_dependencies, ensure_ffmpeg
+from .version import VERSION
 
 
 @asynccontextmanager
@@ -744,3 +746,29 @@ def stream_review_video(id: str, request: Request):
         "Content-Length": str(chunk_size),
     }
     return StreamingResponse(iterfile(), status_code=206, media_type="video/mp4", headers=headers)
+
+
+@app.get("/api/system/dependencies")
+def api_system_dependencies():
+    return get_system_dependencies()
+
+
+@app.post("/api/system/install-ffmpeg")
+def api_install_ffmpeg():
+    return ensure_ffmpeg(auto_install=True)
+
+
+@app.get("/api/system/download-exe")
+def api_download_exe():
+    deps = get_system_dependencies()
+    exe_path = deps.get("exe_path")
+    if not exe_path or not os.path.exists(exe_path):
+        raise HTTPException(
+            status_code=404,
+            detail=f"{deps['exe_filename']} 파일이 아직 빌드되지 않았습니다. build_exe.ps1을 먼저 실행하세요.",
+        )
+    return FileResponse(
+        exe_path,
+        media_type="application/octet-stream",
+        filename=deps["exe_filename"],
+    )

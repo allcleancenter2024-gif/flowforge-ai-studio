@@ -1,11 +1,14 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
+$version = (Get-Content "VERSION.txt" -Raw).Trim()
+$exeName = "FlowForgeAIStudio_v$version"
+
 python -m PyInstaller `
   --noconfirm `
   --clean `
   --onefile `
-  --name "FlowForgeAIStudio" `
+  --name $exeName `
   --paths "backend" `
   --add-data "frontend;frontend" `
   --add-data "backend/app;app" `
@@ -21,4 +24,4 @@ python -m PyInstaller `
   --hidden-import "multipart" `
   desktop_launcher.py
 
-Write-Host "Build complete: dist\FlowForgeAIStudio.exe"
+Write-Host "Build complete: dist\$exeName.exe"

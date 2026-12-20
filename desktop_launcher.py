@@ -88,22 +88,33 @@ def main():
     from fastapi.staticfiles import StaticFiles
     import uvicorn
     from app.main import app
+    from app.deps_manager import ensure_ffmpeg
+    from app.version import VERSION
 
     if frontend_dir.exists():
         app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")
 
+    ff_status = ensure_ffmpeg(exe_dir, auto_install=not args.check)
     if args.check:
-        print(f"FlowForge AI Studio standalone check OK (frontend={frontend_dir})")
+        print(f"FlowForge AI Studio v{VERSION} standalone check OK (ffmpeg={ff_status['installed']}, frontend={frontend_dir})")
         return
 
     local_url = f"http://127.0.0.1:{args.port}/"
     lan_url = f"http://{_get_lan_ip()}:{args.port}/"
-    print("=" * 56)
-    print("  FlowForge AI Studio (Windows Standalone)")
+    print("=" * 60)
+    print(f"  FlowForge AI Studio v{VERSION} (Windows Standalone)")
     print(f"  PC 접속 주소     : {local_url}")
     print(f"  Android/LAN 접속 : {lan_url}")
     print(f"  데이터 저장 경로 : {exe_dir / 'data'}")
-    print("=" * 56)
+    if ff_status["installed"]:
+        print(f"  FFmpeg 상태      : 정상 ({ff_status['ffmpeg_path']})")
+    else:
+        print("  FFmpeg 상태      : 미설치 (자동 설치 실패)")
+        analysis = ff_status.get("analysis") or {}
+        print(f"  실패 원인 분석   : {analysis.get('cause', '알 수 없음')}")
+        for step in analysis.get("guide", []):
+            print(f"    {step}")
+    print("=" * 60)
 
     if not args.no_browser:
         threading.Thread(
