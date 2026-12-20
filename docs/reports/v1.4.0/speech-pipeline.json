@@ -1,0 +1,287 @@
+{
+  "status": "passed",
+  "source": "locally synthesized English speech and moving test pattern; not user footage",
+  "asr_engine": "faster-whisper tiny CPU int8",
+  "asr_segments": 2,
+  "intentional_subtitle_delay_seconds": 0.8,
+  "before": {
+    "project_id": "proj_0aa52b24",
+    "overall_status": "FAIL",
+    "score": 66.7,
+    "threshold": 70,
+    "retry_count": 0,
+    "max_retries": 3,
+    "retry_triggered": false,
+    "retry_eligible": true,
+    "checked_at": "2026-12-20T14:31:47",
+    "measurement_mode": "measured",
+    "policy": {
+      "target_lufs": -14.0,
+      "max_true_peak_dbtp": -1.0,
+      "silence_db": -35,
+      "silence_min_seconds": 0.4,
+      "max_silence_ratio": 0.1,
+      "max_bad_frame_ratio": 0.05,
+      "sync_tolerance_seconds": 0.3,
+      "min_laplacian_variance": 80.0,
+      "min_text_contrast": 4.5
+    },
+    "metrics": {
+      "resolution_sharpness": 100,
+      "frame_stability": 100,
+      "audio_loudness": 0,
+      "silence_residue": 100,
+      "subtitle_sync": 0,
+      "font_readability": 100
+    },
+    "measurements": {
+      "resolution_sharpness": {
+        "score": 100,
+        "status": "measured",
+        "method": "ffprobe_and_laplacian",
+        "evidence": {
+          "width": 1280,
+          "height": 720,
+          "expected_dimensions": [
+            1280,
+            720
+          ],
+          "laplacian_variance": 499.5057,
+          "sampled_frames": 11,
+          "limitation": "Content-dependent sharpness threshold; sampled center excludes top/bottom text bands"
+        }
+      },
+      "frame_stability": {
+        "score": 100,
+        "status": "measured",
+        "method": "blackdetect_and_freezedetect",
+        "evidence": {
+          "black_intervals": [],
+          "freeze_intervals": [],
+          "bad_frame_duration_ratio": 0.0,
+          "duration_seconds": 10.958333,
+          "limitation": "Intentional still scenes also trigger freeze detection; dropped-frame reconstruction is not inferred"
+        }
+      },
+      "audio_loudness": {
+        "score": 0,
+        "status": "measured",
+        "method": "ebu_r128_loudnorm",
+        "evidence": {
+          "integrated_lufs": -34.96,
+          "true_peak_dbtp": -22.27,
+          "deviation_lu": 20.96
+        }
+      },
+      "silence_residue": {
+        "score": 100,
+        "status": "measured",
+        "method": "silencedetect",
+        "evidence": {
+          "silence_intervals": [],
+          "silence_ratio": 0.0,
+          "duration_seconds": 10.958333
+        }
+      },
+      "subtitle_sync": {
+        "score": 0,
+        "status": "measured",
+        "method": "asr_reference",
+        "evidence": {
+          "reason": "invalid_or_out_of_video_timing"
+        }
+      },
+      "font_readability": {
+        "score": 100,
+        "status": "measured",
+        "method": "rendered_glyph_mask",
+        "evidence": {
+          "samples": [
+            {
+              "time": 2.3,
+              "contrast_ratio": 19.28,
+              "edge_margin_pixels": 37,
+              "glyph_pixels": 3159
+            },
+            {
+              "time": 2.5,
+              "contrast_ratio": 19.28,
+              "edge_margin_pixels": 37,
+              "glyph_pixels": 3159
+            },
+            {
+              "time": 7.3825,
+              "contrast_ratio": 18.821,
+              "edge_margin_pixels": 37,
+              "glyph_pixels": 6472
+            }
+          ],
+          "font_size": 36,
+          "limitation": "Samples up to 8 text-event midpoints; geometry/contrast, not semantic readability or OCR"
+        }
+      }
+    },
+    "measurement_errors": [],
+    "failed_items": [
+      "audio_loudness",
+      "subtitle_sync"
+    ],
+    "unverified_items": [],
+    "root_causes": [
+      "음량·피크 측정 0점 (기준 70)",
+      "ASR 기준 자막 타이밍 측정 0점 (기준 70)"
+    ],
+    "corrections": {
+      "normalize_audio": true,
+      "resync_subtitles": true
+    },
+    "applied_corrections": {},
+    "remediation_guide": "음량·피크 측정 0점 (기준 70)\nASR 기준 자막 타이밍 측정 0점 (기준 70)\n자동 보정 후 재측정: normalize_audio, resync_subtitles"
+  },
+  "after": {
+    "project_id": "proj_0aa52b24",
+    "overall_status": "PASS",
+    "score": 99.2,
+    "threshold": 70,
+    "retry_count": 1,
+    "max_retries": 3,
+    "retry_triggered": false,
+    "retry_eligible": false,
+    "checked_at": "2026-12-20T14:31:53",
+    "measurement_mode": "measured",
+    "policy": {
+      "target_lufs": -14.0,
+      "max_true_peak_dbtp": -1.0,
+      "silence_db": -35,
+      "silence_min_seconds": 0.4,
+      "max_silence_ratio": 0.1,
+      "max_bad_frame_ratio": 0.05,
+      "sync_tolerance_seconds": 0.3,
+      "min_laplacian_variance": 80.0,
+      "min_text_contrast": 4.5
+    },
+    "metrics": {
+      "resolution_sharpness": 100,
+      "frame_stability": 100,
+      "audio_loudness": 95,
+      "silence_residue": 100,
+      "subtitle_sync": 100,
+      "font_readability": 100
+    },
+    "measurements": {
+      "resolution_sharpness": {
+        "score": 100,
+        "status": "measured",
+        "method": "ffprobe_and_laplacian",
+        "evidence": {
+          "width": 1280,
+          "height": 720,
+          "expected_dimensions": [
+            1280,
+            720
+          ],
+          "laplacian_variance": 499.5057,
+          "sampled_frames": 11,
+          "limitation": "Content-dependent sharpness threshold; sampled center excludes top/bottom text bands"
+        }
+      },
+      "frame_stability": {
+        "score": 100,
+        "status": "measured",
+        "method": "blackdetect_and_freezedetect",
+        "evidence": {
+          "black_intervals": [],
+          "freeze_intervals": [],
+          "bad_frame_duration_ratio": 0.0,
+          "duration_seconds": 10.958333,
+          "limitation": "Intentional still scenes also trigger freeze detection; dropped-frame reconstruction is not inferred"
+        }
+      },
+      "audio_loudness": {
+        "score": 95,
+        "status": "measured",
+        "method": "ebu_r128_loudnorm",
+        "evidence": {
+          "integrated_lufs": -13.94,
+          "true_peak_dbtp": -0.83,
+          "deviation_lu": 0.06
+        }
+      },
+      "silence_residue": {
+        "score": 100,
+        "status": "measured",
+        "method": "silencedetect",
+        "evidence": {
+          "silence_intervals": [],
+          "silence_ratio": 0.0,
+          "duration_seconds": 10.958333
+        }
+      },
+      "subtitle_sync": {
+        "score": 100,
+        "status": "measured",
+        "method": "asr_reference",
+        "evidence": {
+          "mean_boundary_error_seconds": 0.0,
+          "reference_segments": 2,
+          "limitation": "ASR timing estimate; not independently verified phonetic ground truth"
+        }
+      },
+      "font_readability": {
+        "score": 100,
+        "status": "measured",
+        "method": "rendered_glyph_mask",
+        "evidence": {
+          "samples": [
+            {
+              "time": 1.5,
+              "contrast_ratio": 19.235,
+              "edge_margin_pixels": 37,
+              "glyph_pixels": 3159
+            },
+            {
+              "time": 2.5,
+              "contrast_ratio": 19.284,
+              "edge_margin_pixels": 37,
+              "glyph_pixels": 3159
+            },
+            {
+              "time": 6.9825,
+              "contrast_ratio": 18.43,
+              "edge_margin_pixels": 37,
+              "glyph_pixels": 6472
+            }
+          ],
+          "font_size": 36,
+          "limitation": "Samples up to 8 text-event midpoints; geometry/contrast, not semantic readability or OCR"
+        }
+      }
+    },
+    "measurement_errors": [],
+    "failed_items": [],
+    "unverified_items": [],
+    "root_causes": [],
+    "corrections": {},
+    "applied_corrections": {
+      "normalize_audio": true,
+      "resync_subtitles": true
+    },
+    "remediation_guide": "모든 측정 항목이 설정한 기준을 통과했습니다."
+  },
+  "job": {
+    "id": "proj_0aa52b24",
+    "filename": "proj_0aa52b24.mp4",
+    "render_resolution": "720p",
+    "retry_count": 1,
+    "status": "completed",
+    "progress": 100,
+    "llm_provider": "auto",
+    "error_message": null,
+    "created_at": "2026-12-20T14:31:38.695046",
+    "updated_at": "2026-12-20T14:31:53.421532"
+  },
+  "measurement_limitations": [
+    "ASR timing is an estimate, not phonetic ground truth",
+    "Font QC samples up to 8 event midpoints"
+  ]
+}

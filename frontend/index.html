@@ -211,8 +211,8 @@ async function init() {
     try {
         const h = await fetch(`${API_BASE}/health`).then(r => r.json());
         const badge = document.getElementById('healthBadge');
-        badge.textContent = `LM Studio: ${h.lm_studio} · Gemini: ${h.gemini || 'not_configured'}`;
-        badge.className = 'pill ' + (h.lm_studio === 'connected' || h.gemini === 'connected' ? 'ok' : 'warn');
+        badge.textContent = `API v${h.version} · ${h.status === 'healthy' ? '정상' : '확인 필요'}`;
+        badge.className = 'pill ' + (h.status === 'healthy' ? 'ok' : 'warn');
     } catch {
         document.getElementById('healthBadge').textContent = 'API 오프라인';
     }
@@ -488,11 +488,18 @@ async function saveAudioSettings() {
 
 async function renderVideo() {
     if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
-    const res = document.getElementById('resolution').value;
-    const r = await fetch(`${API_BASE}/api/projects/${currentProjectId}/render?resolution=${res}`, { method: 'POST' });
-    const data = await r.json();
-    if (!r.ok) return alert(data.detail || '렌더링 오류');
-    alert(`${data.message} (QC: ${data.qc.overall_status} ${data.qc.score}점)`);
+    const resolution = document.getElementById('resolution').value;
+    try {
+        const health = await fetch(`${API_BASE}/health`).then(response => response.json());
+        const queued = health.media_worker_available === true;
+        const response = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(currentProjectId)}/render?resolution=${encodeURIComponent(resolution)}&async_mode=${queued}`, {method:'POST'});
+        const data = await response.json();
+        if (!response.ok) return alert(data.detail || '렌더링 등록 오류');
+        alert(queued ? '렌더링을 등록했습니다. QC 화면에서 진행률과 보정 결과를 확인하세요.' : '렌더링과 QC 처리를 마쳤습니다. QC 화면에서 측정 결과를 확인하세요.');
+        window.location.href = `qc.html?project=${encodeURIComponent(currentProjectId)}`;
+    } catch {
+        alert('렌더링 요청 상태를 확인하지 못했습니다. QC 화면에서 작업 이력을 확인하세요.');
+    }
 }
 
 async function triggerUpscale() {

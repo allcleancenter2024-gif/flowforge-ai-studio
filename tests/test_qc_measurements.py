@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -217,3 +218,44 @@ def test_download_reports_preserve_unknown_and_escape_evidence(client):
     assert "확인 필요" in html and "확인 필요" in md
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;" in html
+
+
+def test_low_level_render_without_job_id_preserves_queue_state(client):
+    import app.worker_media as media
+    import app.db as db
+    pid = client.post("/api/projects", json={"title":"Baseline render","script":"test","target_resolution":"720p"}).json()["project_id"]
+    rendered = media.render_project_video(pid, [], resolution="720p")
+    assert rendered["success"]
+    assert db.get_job(pid)["status"] == "initialized"
+    assert client.post(f"/api/projects/{pid}/render?async_mode=true").status_code == 200
+
+
+def test_recovered_retry_restores_corrections_but_fresh_render_starts_clean(client, monkeypatch):
+    import app.main as main
+    import app.db as db
+    pid = client.post("/api/projects", json={"title":"Recovery","script":"test","target_resolution":"720p"}).json()["project_id"]
+    Path(main._project_path(pid,"render_manifest.json")).write_text(json.dumps({"applied_corrections":{"normalize_audio":True}}))
+    Path(main.OUTPUT_REPORTS_DIR,f"{pid}_qc.json").write_text(json.dumps({"measurement_mode":"measured","corrections":{"safe_subtitles":True}}))
+    db.enqueue_render(pid,"720p")
+    db.update_job(pid,status="processing",retry_count=1)
+    seen=[]
+    def render(*args, **kwargs):
+        seen.append(dict(kwargs["corrections"]))
+        return {"success":True,"output_video":"fixture.mp4","applied_corrections":dict(kwargs["corrections"])}
+    monkeypatch.setattr(main,"render_project_video",render)
+    monkeypatch.setattr(main,"run_qc_check",lambda *args, **kwargs:{"overall_status":"PASS"})
+    main._execute_render_task(pid,"720p")
+    assert seen[-1] == {"normalize_audio":True,"safe_subtitles":True}
+    db.enqueue_render(pid,"720p")
+    main._execute_render_task(pid,"720p")
+    assert seen[-1] == {}
+
+
+def test_health_worker_hint_does_not_require_ai_or_network(client):
+    import time
+    heartbeat = Path(os.environ["DATA_DIR"],"worker.heartbeat")
+    assert client.get("/health").json()["media_worker_available"] is False
+    heartbeat.touch()
+    assert client.get("/health").json()["media_worker_available"] is True
+    os.utime(heartbeat,(time.time()-60,time.time()-60))
+    assert client.get("/health").json()["media_worker_available"] is False

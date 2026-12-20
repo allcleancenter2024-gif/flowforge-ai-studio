@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "services": [
+    {
+      "service": "api",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "ui",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "worker",
+      "state": "running",
+      "health": "healthy"
+    }
+  ],
+  "pip_check": {
+    "api": "No broken requirements found.",
+    "worker": "No broken requirements found."
+  },
+  "nginx": "passed",
+  "korean_font": "NotoSansCJK-Regular.ttc: \"Noto Sans CJK KR\" \"Regular\"",
+  "scope": "Docker runtime compatibility; not a dependency vulnerability audit or Windows EXE validation"
+}

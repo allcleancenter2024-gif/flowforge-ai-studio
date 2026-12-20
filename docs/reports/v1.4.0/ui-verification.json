@@ -1,11 +1,13 @@
 {
-  "checks": 4,
+  "checks": 6,
   "status": "passed",
   "coverage": [
     "unknown scores",
     "simulation provenance",
     "legacy record",
-    "text-only insertion"
+    "text-only insertion",
+    "async render and QC navigation",
+    "standalone synchronous fallback"
   ],
   "visual_browser_test": false
 }

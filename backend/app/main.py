@@ -202,7 +202,13 @@ def _auto_subtitles_from_script(script: str) -> List[Dict[str, Any]]:
 @app.get("/health")
 def health_check():
     # Liveness must stay independent of optional AI services.
-    return {"status": "healthy", "version": VERSION}
+    import time
+    heartbeat = os.path.join(os.getenv("DATA_DIR", "/app/data"), "worker.heartbeat")
+    try:
+        worker_available = time.time() - os.path.getmtime(heartbeat) < 30
+    except OSError:
+        worker_available = False
+    return {"status": "healthy", "version": VERSION, "media_worker_available": worker_available}
 
 
 @app.get("/api/ai/status")
@@ -525,6 +531,16 @@ def _render_attempts(id: str, target_res: str) -> Dict[str, Any]:
     from .qc_measurements import load_context
     context = load_context(id)
     corrections = {}
+    if first_retry:
+        corrections.update((context.get("render") or {}).get("applied_corrections", {}))
+        previous_path = os.path.join(OUTPUT_REPORTS_DIR, f"{id}_qc.json")
+        try:
+            with open(previous_path, encoding="utf-8") as previous_file:
+                previous = json.load(previous_file)
+            if previous.get("measurement_mode") == "measured":
+                corrections.update(previous.get("corrections", {}))
+        except (OSError, ValueError):
+            pass
     for retry in range(first_retry, max_retries + 1):
         update_job(id, retry_count=retry)
         res = render_project_video(
@@ -558,7 +574,8 @@ def _render_attempts(id: str, target_res: str) -> Dict[str, Any]:
         corrections.update(qc.get("corrections", {}))
         if retry < max_retries:
             update_job(id, status="processing", progress=0, error_message="QC retry")
-    update_job(id, status="needs_manual_review", progress=100, error_message="QC retries exhausted")
+    reason = "QC needs manual review: " + ", ".join(qc.get("failed_items", []) + qc.get("unverified_items", []))
+    update_job(id, status="needs_manual_review", progress=100, error_message=reason)
     return {"success": True, "render": res, "qc": qc}
 
 

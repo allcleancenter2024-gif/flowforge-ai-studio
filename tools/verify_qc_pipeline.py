@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix="flowforge-speech-") as work:
         shifted = [{**item,"start":round(item["start"]+.8,2),"end":round(item["end"]+.8,2)} for item in transcription["subtitles"]]
         assert client.put(f"/api/projects/{pid}/subtitles",json={"subtitles":shifted}).status_code == 200
         print("Measuring intentionally quiet audio and delayed subtitles",flush=True)
-        before_render = render_project_video(pid, shifted, overlay=main.get_overlays(pid),resolution="720p",source_video_path=uploaded["video_path"],reference=reference)
+        before_render = render_project_video("baseline_" + pid, shifted, overlay=main.get_overlays(pid),resolution="720p",source_video_path=uploaded["video_path"],reference=reference)
         assert before_render["success"], before_render
         before = run_qc_check(pid,before_render["output_video"],context={"subtitles":shifted,"reference":reference,"render":before_render})
         assert before["metrics"]["audio_loudness"] < 70

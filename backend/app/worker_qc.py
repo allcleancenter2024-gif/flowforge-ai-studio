@@ -1,6 +1,7 @@
 import os
 import json
 from datetime import datetime
+from .media_guard import serialized_media
 from .router_hybrid import call_local_lm
 from .report_generator import generate_reports
 from .qc_measurements import METRIC_KEYS, POLICY, correction_plan, entry, load_context, measure_video
@@ -20,6 +21,7 @@ def probe_video_metrics(video_path):
     return {key: item["score"] for key, item in details.items()}
 
 
+@serialized_media
 def run_qc_check(project_id, video_path=None, override_metrics=None, retry_count=0,
                  automatic_retry=False, context=None):
     context = load_context(project_id) if context is None else context

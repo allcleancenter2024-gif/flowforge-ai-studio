@@ -29,6 +29,19 @@ assert.ok(elements.get('metricsGrid').children.every(card=>card.children[0].text
 assert.equal(elements.get('statusBadge').className,'badge fail');
 render('legacy_unverified','PASS',Object.fromEntries(keys.map(key=>[key,100])));
 assert.match(elements.get('statusBadge').textContent,/NEEDS_REVIEW/);
-const result={checks:4,status:'passed',coverage:['unknown scores','simulation provenance','legacy record','text-only insertion'],visual_browser_test:false};
-if(process.argv[2]) fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n');
-console.log(JSON.stringify(result));
+async function checkMainRender(workerAvailable=true) {
+  const source = fs.readFileSync('frontend/index.html','utf8');
+  const body = source.slice(source.indexOf('async function renderVideo() {'),source.indexOf('\nasync function triggerUpscale()'));
+  let requested='';
+  const window={location:{href:''}};
+  const context=vm.createContext({API_BASE:'',currentProjectId:'proj_test',document:{getElementById(){return {value:'720p'};}},window,
+    alert(){},async fetch(url){if(url==='/health') return {ok:true,async json(){return {media_worker_available:workerAvailable};}}; requested=url;return {ok:true,async json(){return {job_id:'proj_test',status:'queued'};}};}});
+  await vm.runInContext(body+'\nrenderVideo();',context);
+  assert.ok(requested.includes('async_mode='+workerAvailable));
+  assert.equal(window.location.href,'qc.html?project=proj_test');
+}
+checkMainRender(true).then(()=>checkMainRender(false)).then(()=>{
+  const result={checks:6,status:'passed',coverage:['unknown scores','simulation provenance','legacy record','text-only insertion','async render and QC navigation','standalone synchronous fallback'],visual_browser_test:false};
+  if(process.argv[2]) fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n');
+  console.log(JSON.stringify(result));
+}).catch(error=>{console.error(error);process.exitCode=1;});

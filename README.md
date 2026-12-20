@@ -1,4 +1,29 @@
-# FlowForge AI Studio — v1.3.0
+# FlowForge AI Studio — v1.4.0
+
+<!-- QC_V14_BEGIN -->
+## v1.4.0 QC 실제 측정·보정 (2026-12-21)
+
+실제 측정 기반 QC와 원인별 자동 보정을 적용했다. 모든 항목이 기준을 넘고 확인 불가 항목이 없어야 PASS다. 시뮬레이션 결과는 실제 PASS나 자동 렌더 큐 등록에 사용하지 않는다.
+
+| 항목 | 실제 근거 | 보정 및 한계 |
+| --- | --- | --- |
+| 해상도·선명도 | FFprobe 크기·최대 30개 중앙 영역 Laplacian 표본 | 내용에 따라 임계값 조정이 필요한 휴리스틱 |
+| 블랙·정지 구간 | blackdetect/freezedetect 구간 비율 | 의도된 정지 장면은 수동 검수 |
+| 음량·피크 | EBU R128 LUFS·true peak | loudnorm 적용 후 재측정 |
+| 잔여 무음 | -35dB·0.4초 이상 구간 | 동시 영상·음성 컷 및 자막 시간 매핑 |
+| 자막 타이밍 | 별도 보존한 실제 Whisper 분절 | 동일 텍스트·분절 참조가 없으면 확인 필요 |
+| 자막 표시·대비 | 공통 ASS의 글리프·영상 대비·경계·크기 | 최대 8개 이벤트 중간 표본; OCR·의미 평가 아님 |
+
+최종 테스트 **50개 통과**, UI 상태 계약 **6개 통과**. 로컬 합성 영어 음성을 실제 Whisper tiny로 전사한 사례에서 저음량과 의도적인 0.8초 자막 지연을 보정했다. 음량 **0→95**, 자막 타이밍 **0→100**을 확인했다. 해당 수치는 이 합성 사례의 결과다.
+
+[단계별 완료 보고서](단계별%20완료%20보고서.md) · [반응형 대시보드](단계별%20완료%20보고서.html) · [v1.4 검증 자료](docs/reports/v1.4.0/) · [인수 검증 항목](docs/ACCEPTANCE_v1.4.md)
+
+자동 재시도는 최대 3회이며 복구된 재시도는 보정 설정을 보존한다. Docker는 비동기 렌더 큐와 실시간 QC 화면을 사용하고, 워커 없는 실행 환경은 동기 렌더를 사용한다. QC·검수 화면은 사용자 지정 포트에서도 같은 서버에 접속한다.
+
+Docker 이미지에 Noto CJK를 포함했고 ASR 모델은 최초 사용 시 data/models/huggingface에 내려받아 보관한다. 이번 QC 검증에는 유료 AI API를 사용하지 않았다. 로컬 모델의 추가 설명은 QC_LOCAL_DIAGNOSIS=1일 때만 실행한다.
+
+사용자 원본 영상, Android·Resolve 실기기와 Windows EXE 실행·폰트 환경은 별도 인수 검증 대상이다. ASR 타이밍은 음소 수준의 독립 정답이 아니며 정책 점수는 휴리스틱이다.
+<!-- QC_V14_END -->
 
 외부 유료 API 없이 로컬 LLM(**LM Studio**)과 웹 AI 브릿지(**ChatGPT, Gemini Pro, Google Notebook**), 영상·음악 생성 폴더 감시(**Google Flow, Flow Music**), **FFmpeg**, **DaVinci Resolve** 연동을 **Docker Compose + FastAPI + 반응형 PWA**로 통합한 무과금 자동화 영상 제작 스튜디오입니다.
 
@@ -51,11 +76,11 @@ docker compose run --rm --no-deps -v "D:/FlowForge AI Studio:/workspace" -w /wor
 
 컨테이너 검증에서 테스트 29개 통과, 서비스 3개 healthy, `pip check` 정상, Nginx 설정 정상. 실제 FFmpeg의 720p·1080p·2K·4K 출력 크기와 600.5초 합성 영상의 진행률을 확인했다.
 
-QC의 일부 점수는 근사치이며 실제 6개 품질 지표 측정과 파라미터 자동 보정은 후속 구현 대상이다. 사용자 원본 영상의 무음 제거·STT 전체 경로, Android 실기기, Resolve 실제 가져오기 및 PWA 설치·오프라인 동작은 별도 인수 검증이 필요하다. 단일 워커와 공유 data 볼륨을 기준으로 운영한다.
+v1.3의 고정·근사 점수는 v1.4의 실제 측정 근거 및 확인 불가 상태로 교체했다. 사용자 원본 영상의 무음 제거·STT 전체 경로, Android 실기기, Resolve 실제 가져오기 및 PWA 설치·오프라인 동작은 별도 인수 검증이 필요하다. 단일 워커와 공유 data 볼륨을 기준으로 운영한다.
 
 ## 운영 검증 재실행
 
-`python tools/verify_runtime.py`는 실행 중인 서비스에 검증 프로젝트를 만들고 실제 렌더링을 요청한다. API·워커를 재시작한 뒤 `python tools/verify_runtime.py --after-restart`로 해당 작업 이력 보존을 확인할 수 있다. 실행 결과는 `docs/reports/v1.3.0/runtime-verification.json`에 기록된다.
+`python tools/verify_runtime.py`는 실행 중인 서비스에 검증 프로젝트를 만들고 실제 렌더링을 요청한다. API·워커를 재시작한 뒤 `python tools/verify_runtime.py --after-restart`로 해당 작업 이력 보존을 확인할 수 있다. 실행 결과는 `docs/reports/v<version>/runtime-verification.json`에 기록된다.
 
 해상도 및 10분 합성 영상 검증은 아래 명령으로 실행한다. 결과 영상은 컨테이너 임시 폴더에서 처리 후 정리되고 JSON 검증 결과를 보관한다.
 
@@ -63,4 +88,4 @@ QC의 일부 점수는 근사치이며 실제 6개 품질 지표 측정과 파�
 docker compose run --rm --no-deps -e PYTHONPATH=/workspace/backend -v "D:/FlowForge AI Studio:/workspace" -w /workspace api python tools/verify_media_profiles.py
 ```
 
-JUnit 결과를 포함해 전체 테스트를 기록한 뒤 `python tools/generate_stage_reports.py`를 실행하면 버전별 보고서를 다시 생성한다. 새 코드 수정 후에는 해당 검증을 다시 실행해야 한다.
+JUnit 결과를 포함해 전체 테스트를 기록한 뒤 `python tools/report_v14.py <단계명>`을 실행하면 v1.4 단계 보고서를 다시 생성한다. 단계명: 01-measurement-engine, 02-correction-pipeline, 03-review-evidence, 04-acceptance-operations. 새 코드 수정 후에는 해당 검증을 다시 실행해야 한다.

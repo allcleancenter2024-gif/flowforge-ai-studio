@@ -1,3 +1,5 @@
+> 최신 상태: [v1.4 작업 기록](WORK_ORDER_v1.4.md)과 실기기 인수 항목을 참조하세요.
+
 > 이 문서는 이전 Phase 2 계획의 기록입니다. 최신 구현 상태와 남은 인수 검증은 [v1.3 작업 기록](WORK_ORDER_v1.3.md)을 참조하세요.
 
 # FlowForge AI Studio 다음 단계 작업 지시서 (Phase 2)

@@ -416,7 +416,7 @@ def render_project_video(
         "-c:a", "aac", "-shortest",
         output_video,
     ]
-    proc = run_ffmpeg_with_progress(cmd, total_duration=duration, job_id=job_id or project_id)
+    proc = run_ffmpeg_with_progress(cmd, total_duration=duration, job_id=job_id)
 
     return {
         **layout,

@@ -6,7 +6,8 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ARTIFACT = ROOT / "docs/reports/v1.3.0/runtime-verification.json"
+VERSION = (ROOT / "VERSION.txt").read_text(encoding="utf-8").strip()
+ARTIFACT = ROOT / f"docs/reports/v{VERSION}/runtime-verification.json"
 BASE = "http://127.0.0.1:3100"
 
 def request(path, body=None):
@@ -18,7 +19,7 @@ def request(path, body=None):
 for attempt in range(30):
     try:
         health = request("/health")
-        assert health["version"] == "1.3.0"
+        assert health["version"] == VERSION
         break
     except Exception:
         if attempt == 29:
@@ -36,7 +37,7 @@ else:
         with urllib.request.urlopen(BASE + page, timeout=5) as response:
             assert response.status == 200
             result["pages"][page] = response.status
-    project = request("/api/projects", {"title": "v1.3 runtime verification", "script": "FlowForge worker and SSE verification", "target_resolution": "720p"})
+    project = request("/api/projects", {"title": f"v{VERSION} runtime verification", "script": "FlowForge worker and SSE verification", "target_resolution": "720p"})
     pid = result["project_id"] = project["project_id"]
     queued = request(f"/api/projects/{pid}/render?async_mode=true", {})
     assert queued["status"] == "queued"
@@ -54,7 +55,14 @@ else:
                         break
             if time.monotonic() - started > 90:
                 raise TimeoutError("worker did not finish within 90 seconds")
-    assert states and states[-1]["status"] == "completed", states
+    expected_status = "needs_manual_review" if VERSION == "1.4.0" else "completed"
+    assert states and states[-1]["status"] == expected_status, states
+    qc = request(f"/api/qc/{pid}")
+    if VERSION == "1.4.0":
+        assert qc["measurement_mode"] == "measured" and qc["overall_status"] != "PASS"
+        assert "subtitle_sync" in qc["unverified_items"]
+    result["qc_status"] = qc["overall_status"]
+    result["scenario"] = "Template-only video without speech timing must require manual review" if VERSION == "1.4.0" else "legacy render smoke"
     result["sse_states"] = states
     result["sse_elapsed_seconds"] = round(time.monotonic() - started, 2)
     result["final_status"] = states[-1]["status"]

@@ -10,5 +10,17 @@
     "tests": 13,
     "evidence": "02-corrections.xml",
     "status": "completed"
+  },
+  "03-review-evidence": {
+    "name": "측정 근거 UI·다운로드 보고서",
+    "tests": 50,
+    "evidence": "03-full-suite.xml",
+    "status": "completed"
+  },
+  "04-acceptance-operations": {
+    "name": "자동 인수 검증 및 운영 적용",
+    "tests": 50,
+    "evidence": "03-full-suite.xml",
+    "status": "completed"
   }
 }
