@@ -258,4 +258,61 @@ def test_health_worker_hint_does_not_require_ai_or_network(client):
     heartbeat.touch()
     assert client.get("/health").json()["media_worker_available"] is True
     os.utime(heartbeat,(time.time()-60,time.time()-60))
+
+
+def test_qc_policy_external_config_override(tmp_path):
+    from app.qc_measurements import DEFAULT_POLICY, load_policy
+    cfg = tmp_path / "qc_policy.json"
+    cfg.write_text(json.dumps({"min_laplacian_variance": 55.0, "target_lufs": "invalid", "silence_db": -38}), encoding="utf-8")
+    loaded = load_policy(str(cfg))
+    assert loaded["min_laplacian_variance"] == 55.0
+    assert loaded["silence_db"] == -38
+    assert loaded["target_lufs"] == DEFAULT_POLICY["target_lufs"]
+
+
+def test_remove_silence_clamps_subtitle_timing_within_rendered_duration(client, tmp_path):
+    import app.worker_media as media
+    from app.worker_qc import run_qc_check
+    src = tmp_path / "speech_gap.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24:duration=6",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono:d=2",
+            "-f", "lavfi", "-i", "sine=frequency=520:duration=2",
+            "-filter_complex", "[1:a][2:a][3:a]concat=n=3:v=0:a=1[a]",
+            "-map", "0:v", "-map", "[a]", "-shortest",
+            "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(src),
+        ],
+        check=True,
+        timeout=30,
+    )
+    subs = [
+        {"start": 0.0, "end": 2.0, "text": "First spoken segment"},
+        {"start": 4.0, "end": 6.1, "text": "Second spoken segment"},
+    ]
+    reference = {"origin": "faster-whisper", "subtitles": subs}
+    rendered = media.render_project_video(
+        "silence_clamp",
+        subs,
+        overlay={"font_size": 36},
+        resolution="720p",
+        source_video_path=str(src),
+        corrections={"remove_silence": True, "normalize_audio": True},
+        reference=reference,
+    )
+    assert rendered["success"], rendered
+    qc = run_qc_check(
+        "silence_clamp",
+        rendered["output_video"],
+        context={
+            "subtitles": rendered["effective_subtitles"],
+            "reference": rendered["effective_reference"],
+            "render": rendered,
+        },
+    )
+    assert qc["metrics"]["silence_residue"] >= 70, qc
+    assert qc["metrics"]["subtitle_sync"] >= 70, qc
+    assert qc["overall_status"] == "PASS", qc
     assert client.get("/health").json()["media_worker_available"] is False

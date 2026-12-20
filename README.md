@@ -1,4 +1,4 @@
-# FlowForge AI Studio — v1.4.0
+# FlowForge AI Studio — v1.5.0
 
 <!-- QC_V14_BEGIN -->
 ## v1.4.0 QC 실제 측정·보정 (2026-12-21)
@@ -89,3 +89,11 @@ docker compose run --rm --no-deps -e PYTHONPATH=/workspace/backend -v "D:/FlowFo
 ```
 
 JUnit 결과를 포함해 전체 테스트를 기록한 뒤 `python tools/report_v14.py <단계명>`을 실행하면 v1.4 단계 보고서를 다시 생성한다. 단계명: 01-measurement-engine, 02-correction-pipeline, 03-review-evidence, 04-acceptance-operations. 새 코드 수정 후에는 해당 검증을 다시 실행해야 한다.
+
+## 운영 한계 및 백업·복구 (v1.5)
+
+- **단일 워커 직렬 처리:** `flowforge-worker` 1개와 공유 파일 잠금으로 FFmpeg·STT를 직렬 실행한다. 중복 렌더 요청은 `HTTP 409`를 반환하며, 다중 워커 분산 처리는 v1.6 과제다.
+- **ASR·QC 휴리스틱 한계:** Whisper `tiny` 타이밍은 음소 수준 정답이 아니며, 선명도·정지 구간 점수는 영상 성격(슬라이드·보케 등)에 따라 오탐이 생길 수 있다. 임계값은 `config/qc_policy.json`(또는 `QC_POLICY_PATH`)에서 조정할 수 있다.
+- **모델 캐시 호환:** `docker-compose.yml`에 `HF_HUB_DISABLE_SYMLINKS=1`을 적용해 Docker(Linux)와 Windows 간 HuggingFace 캐시 심볼릭 링크 충돌을 방지한다.
+- **백업·복구 및 상세 운영 절차:** [운영 한계 및 백업·복구 가이드](docs/reports/v1.5.0/05-operations.md) 참고.
+- **v1.5 E2E 재검증:** `data/input/`에 원본 영상을 넣고 `python tools/verify_e2e_v15.py --skip-rehearsal`로 실행한다.

@@ -520,6 +520,9 @@ async function runQC() {
     window.location.href = `qc.html?project=${encodeURIComponent(currentProjectId)}`;
 }
 
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
 init();
 </script>
 </body>

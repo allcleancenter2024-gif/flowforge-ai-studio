@@ -21,6 +21,7 @@ services:
       - OUTPUT_VIDEOS_DIR=/app/outputs/videos
       - OUTPUT_REPORTS_DIR=/app/outputs/reports
       - HF_HOME=/app/data/models/huggingface
+      - HF_HUB_DISABLE_SYMLINKS=1
       - QC_LOCAL_DIAGNOSIS=${QC_LOCAL_DIAGNOSIS:-0}
       - QC_THRESHOLD=${QC_THRESHOLD:-70}
       - MAX_RETRY_COUNT=${MAX_RETRY_COUNT:-3}
@@ -61,6 +62,7 @@ services:
       - QC_THRESHOLD=${QC_THRESHOLD:-70}
       - MAX_RETRY_COUNT=${MAX_RETRY_COUNT:-3}
       - HF_HOME=/app/data/models/huggingface
+      - HF_HUB_DISABLE_SYMLINKS=1
       - QC_LOCAL_DIAGNOSIS=${QC_LOCAL_DIAGNOSIS:-0}
     volumes:
       - ./data:/app/data

@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-12-20T18:57:40.935408+00:00",
+  "exe_path": "D:\\FlowForge AI Studio\\dist\\FlowForgeAIStudio_v1.5.0.exe",
+  "exe_size_mb": 90.62,
+  "test_port": 8299,
+  "check_command": {
+    "returncode": 0,
+    "elapsed_seconds": 4.26,
+    "stdout": "FlowForge AI Studio v1.5.0 standalone check OK (ffmpeg=True, frontend=C:\\Users\\Home_care\\AppData\\Local\\Temp\\_MEI209402\\frontend)",
+    "stderr": ""
+  },
+  "startup_seconds": 3.06,
+  "health": {
+    "status": "healthy",
+    "version": "1.5.0",
+    "media_worker_available": false
+  },
+  "ui_pages": {
+    "/": 200,
+    "/qc.html": 200,
+    "/review.html": 200,
+    "/jobs-live.js": 200
+  },
+  "system_dependencies": {
+    "version": "1.5.0",
+    "exe_filename": "FlowForgeAIStudio_v1.5.0.exe",
+    "exe_available": false,
+    "exe_path": null,
+    "ffmpeg": {
+      "installed": true,
+      "ffmpeg_path": "C:\\Users\\Home_care\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1.2-full_build\\bin\\ffmpeg.EXE",
+      "ffprobe_path": "C:\\Users\\Home_care\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1.2-full_build\\bin\\ffprobe.EXE"
+    },
+    "faster_whisper_installed": false
+  },
+  "korean_render_test": {
+    "project_id": "proj_867ab6c4",
+    "http_status": 200,
+    "elapsed_seconds": 1.23,
+    "render_success": true,
+    "qc_overall_status": "FAIL",
+    "qc_score": 0.0,
+    "qc_metrics": {
+      "resolution_sharpness": 0,
+      "frame_stability": 0,
+      "audio_loudness": 0,
+      "silence_residue": 0,
+      "subtitle_sync": null,
+      "font_readability": null
+    },
+    "font_readability_evidence": {
+      "score": null,
+      "status": "unverified",
+      "method": "rendered_glyph_mask",
+      "evidence": {
+        "reason": "font_glyph_coverage_unverified"
+      }
+    }
+  },
+  "download_route_check": {
+    "exe_local": {
+      "http_status": 404,
+      "content_disposition": null,
+      "content_length": "129",
+      "pe_header_mz": false
+    },
+    "docker_ui": {
+      "http_status": 200,
+      "content_disposition": "attachment; filename=\"FlowForgeAIStudio_v1.4.0.exe\"",
+      "content_length": "60269537",
+      "pe_header_mz": true
+    }
+  }
+}

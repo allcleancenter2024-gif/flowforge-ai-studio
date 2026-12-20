@@ -53,6 +53,12 @@ def _configure_environment(exe_dir: Path, bundle_dir: Path) -> Path:
     os.environ.setdefault("OUTPUT_REPORTS_DIR", str(outputs_dir / "reports"))
     os.environ.setdefault("PROJECTS_DIR", str(outputs_dir / "projects"))
     os.environ.setdefault("LM_STUDIO_API_BASE", "http://127.0.0.1:12345/v1")
+    local_policy = exe_dir / "config" / "qc_policy.json"
+    bundled_policy = bundle_dir / "config" / "qc_policy.json"
+    if local_policy.exists():
+        os.environ.setdefault("QC_POLICY_PATH", str(local_policy))
+    elif bundled_policy.exists():
+        os.environ.setdefault("QC_POLICY_PATH", str(bundled_policy))
 
     backend_dir = bundle_dir / "backend"
     if backend_dir.exists() and str(backend_dir) not in sys.path:

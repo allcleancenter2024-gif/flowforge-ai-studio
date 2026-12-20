@@ -1,0 +1,226 @@
+{
+  "generated_at": "2026-12-20T18:32:22.895357+00:00",
+  "base_url": "http://127.0.0.1:3100",
+  "api_version": "1.4.0",
+  "user_footage_count": 0,
+  "rehearsal_count": 3,
+  "all_terminal_valid": true,
+  "results": [
+    {
+      "scenario": "speech_with_silence",
+      "label": "말 위주 + 무음 2초 구간 (합성 리허설)",
+      "source_type": "synthesized_rehearsal",
+      "file_name": "01_speech_with_silence.mp4",
+      "file_size_mb": 12.93,
+      "input_duration_seconds": 16.54,
+      "project_id": "proj_14fe6341",
+      "upload_and_stt_seconds": 3.06,
+      "render_and_qc_seconds": 16.1,
+      "total_seconds": 19.26,
+      "asr_success": true,
+      "asr_segments": 2,
+      "final_job_status": "needs_manual_review",
+      "retry_count": 3,
+      "error_message": "QC needs manual review: subtitle_sync",
+      "qc_overall_status": "FAIL",
+      "qc_score": 78.3,
+      "qc_metrics": {
+        "resolution_sharpness": 100,
+        "frame_stability": 100,
+        "audio_loudness": 70,
+        "silence_residue": 100,
+        "subtitle_sync": 0,
+        "font_readability": 100
+      },
+      "unverified_items": [],
+      "applied_corrections": {
+        "remove_silence": true,
+        "resync_subtitles": true
+      },
+      "manual_review_reason": "QC needs manual review: subtitle_sync",
+      "review_range_status": 206,
+      "status_trace": [
+        {
+          "status": "queued",
+          "progress": 0
+        },
+        {
+          "status": "processing",
+          "progress": 1
+        },
+        {
+          "status": "processing",
+          "progress": 99
+        },
+        {
+          "status": "processing",
+          "progress": 0
+        },
+        {
+          "status": "processing",
+          "progress": 99
+        },
+        {
+          "status": "processing",
+          "progress": 0
+        },
+        {
+          "status": "processing",
+          "progress": 99
+        },
+        {
+          "status": "needs_manual_review",
+          "progress": 100
+        }
+      ]
+    },
+    {
+      "scenario": "speech_with_bgm",
+      "label": "음성 + BGM 혼합·저음량 (합성 리허설)",
+      "source_type": "synthesized_rehearsal",
+      "file_name": "02_speech_with_bgm.mp4",
+      "file_size_mb": 7.51,
+      "input_duration_seconds": 9.58,
+      "project_id": "proj_b98df9b3",
+      "upload_and_stt_seconds": 1.5,
+      "render_and_qc_seconds": 6.06,
+      "total_seconds": 7.6,
+      "asr_success": true,
+      "asr_segments": 1,
+      "final_job_status": "completed",
+      "retry_count": 1,
+      "error_message": null,
+      "qc_overall_status": "PASS",
+      "qc_score": 98.8,
+      "qc_metrics": {
+        "resolution_sharpness": 100,
+        "frame_stability": 100,
+        "audio_loudness": 93,
+        "silence_residue": 100,
+        "subtitle_sync": 100,
+        "font_readability": 100
+      },
+      "unverified_items": [],
+      "applied_corrections": {
+        "normalize_audio": true
+      },
+      "manual_review_reason": null,
+      "review_range_status": 206,
+      "status_trace": [
+        {
+          "status": "queued",
+          "progress": 0
+        },
+        {
+          "status": "processing",
+          "progress": 99
+        },
+        {
+          "status": "processing",
+          "progress": 0
+        },
+        {
+          "status": "completed",
+          "progress": 100
+        }
+      ]
+    },
+    {
+      "scenario": "longform_10min",
+      "label": "10분 이상 장편 605초 (합성 리허설)",
+      "source_type": "synthesized_rehearsal",
+      "file_name": "03_longform_10min.mp4",
+      "file_size_mb": 258.77,
+      "input_duration_seconds": 605.0,
+      "project_id": "proj_fd149b9f",
+      "upload_and_stt_seconds": 27.41,
+      "render_and_qc_seconds": 44.22,
+      "total_seconds": 71.68,
+      "asr_success": true,
+      "asr_segments": 68,
+      "final_job_status": "completed",
+      "retry_count": 0,
+      "error_message": null,
+      "qc_overall_status": "PASS",
+      "qc_score": 93.0,
+      "qc_metrics": {
+        "resolution_sharpness": 100,
+        "frame_stability": 100,
+        "audio_loudness": 75,
+        "silence_residue": 83,
+        "subtitle_sync": 100,
+        "font_readability": 100
+      },
+      "unverified_items": [],
+      "applied_corrections": {},
+      "manual_review_reason": null,
+      "review_range_status": 206,
+      "status_trace": [
+        {
+          "status": "queued",
+          "progress": 0
+        },
+        {
+          "status": "processing",
+          "progress": 2
+        },
+        {
+          "status": "processing",
+          "progress": 6
+        },
+        {
+          "status": "processing",
+          "progress": 13
+        },
+        {
+          "status": "processing",
+          "progress": 23
+        },
+        {
+          "status": "processing",
+          "progress": 32
+        },
+        {
+          "status": "processing",
+          "progress": 41
+        },
+        {
+          "status": "processing",
+          "progress": 45
+        },
+        {
+          "status": "processing",
+          "progress": 54
+        },
+        {
+          "status": "processing",
+          "progress": 63
+        },
+        {
+          "status": "processing",
+          "progress": 72
+        },
+        {
+          "status": "processing",
+          "progress": 80
+        },
+        {
+          "status": "processing",
+          "progress": 84
+        },
+        {
+          "status": "processing",
+          "progress": 93
+        },
+        {
+          "status": "processing",
+          "progress": 99
+        },
+        {
+          "status": "completed",
+          "progress": 100
+        }
+      ]
+    }
+  ]
+}

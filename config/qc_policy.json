@@ -1,0 +1,12 @@
+{
+  "_comment": "FlowForge AI Studio QC policy thresholds (v1.5). Override path via QC_POLICY_PATH env var.",
+  "target_lufs": -14.0,
+  "max_true_peak_dbtp": -1.0,
+  "silence_db": -35,
+  "silence_min_seconds": 0.4,
+  "max_silence_ratio": 0.1,
+  "max_bad_frame_ratio": 0.05,
+  "sync_tolerance_seconds": 0.3,
+  "min_laplacian_variance": 80.0,
+  "min_text_contrast": 4.5
+}

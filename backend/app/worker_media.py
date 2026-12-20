@@ -136,16 +136,64 @@ def scan_watch_folders() -> Dict[str, List[str]]:
     return {"flow_clips": flow_files, "music_tracks": music_files}
 
 
+def _clamp_subtitles_to_duration(subtitles: List[Dict[str, Any]], max_duration: float) -> List[Dict[str, Any]]:
+    """Clamps subtitle timestamps to [0, max_duration] while preserving start < end."""
+    if max_duration <= 0.1:
+        return [dict(sub) for sub in subtitles]
+    limit = round(float(max_duration), 3)
+    clamped = []
+    for sub in subtitles:
+        start = max(0.0, float(sub.get("start", 0.0)))
+        end = float(sub.get("end", start + 0.2))
+        end = min(end, limit)
+        if start >= end:
+            start = max(0.0, round(end - 0.1, 3))
+        clamped.append({**sub, "start": round(start, 3), "end": round(end, 3)})
+    return clamped
+
+
+def _probe_min_duration(video_path: str, fallback: float) -> float:
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=duration:format=duration", "-of", "json", video_path],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    if probe.returncode:
+        return fallback
+    data = json.loads(probe.stdout)
+    candidates = []
+    fmt_dur = data.get("format", {}).get("duration")
+    if fmt_dur:
+        candidates.append(float(fmt_dur))
+    for stream in data.get("streams", []):
+        if stream.get("duration"):
+            candidates.append(float(stream["duration"]))
+    return min(candidates) if candidates else fallback
+
+
+def _fcpxml_rational(seconds: float, fps: int = 30) -> str:
+    """Formats seconds as a frame-aligned FCPXML rational time string (100/3000s base)."""
+    frames = max(0, int(round(float(seconds) * fps)))
+    return f"{frames * 100}/{fps * 100}s"
+
+
 def export_davinci_fcpxml(project_id: str, title: str, subtitles: List[Dict[str, Any]], resolution: str = "1080p") -> str:
-    """Generates a DaVinci Resolve compatible FCPXML timeline string."""
+    """Generates a DaVinci Resolve compatible FCPXML 1.9 timeline string."""
     w, h = RESOLUTION_MAP.get(resolution, (1920, 1080))
     title = escape(title, quote=True)
     project_id = escape(project_id, quote=True)
     markers = []
+    max_sec = 60.0
     for idx, sub in enumerate(subtitles, 1):
-        start = float(sub.get("start", 0.0))
+        start = max(0.0, float(sub.get("start", 0.0)))
+        end = max(start + 0.1, float(sub.get("end", start + 1.0)))
+        max_sec = max(max_sec, end + 1.0)
         text = escape(str(sub.get("text", "")), quote=True)
-        markers.append(f'      <marker start="{start:.2f}s" duration="0.1s" value="Sub {idx}: {text}"/>')
+        markers.append(
+            f'      <marker start="{_fcpxml_rational(start)}" duration="100/3000s" value="Sub {idx}: {text}"/>'
+        )
+    timeline_dur = _fcpxml_rational(max_sec)
     markers_xml = "\n".join(markers)
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE fcpxml>
@@ -156,9 +204,9 @@ def export_davinci_fcpxml(project_id: str, title: str, subtitles: List[Dict[str,
   <library>
     <event name="FlowForge_{project_id}">
       <project name="{title}">
-        <sequence format="r1">
+        <sequence format="r1" duration="{timeline_dur}">
           <spine>
-            <gap name="Timeline" offset="0s" duration="60s">
+            <gap name="Timeline" offset="0s" duration="{timeline_dur}">
 {markers_xml}
             </gap>
           </spine>
@@ -363,6 +411,11 @@ def render_project_video(
         if probe.returncode:
             return {"success": False, "stderr": probe.stderr[-500:]}
         duration = float(json.loads(probe.stdout)["format"]["duration"])
+        if corrections.get("remove_silence"):
+            duration = _probe_min_duration(primary_clip, duration)
+            subtitles = _clamp_subtitles_to_duration(subtitles, duration)
+            if reference.get("subtitles"):
+                reference = {**reference, "subtitles": _clamp_subtitles_to_duration(reference["subtitles"], duration)}
 
     srt_path = os.path.join(out_dir, f"{project_id}.srt")
     write_srt_file(subtitles, srt_path)
@@ -417,6 +470,13 @@ def render_project_video(
         output_video,
     ]
     proc = run_ffmpeg_with_progress(cmd, total_duration=duration, job_id=job_id)
+    render_ok = proc.returncode == 0 and os.path.exists(output_video)
+    if render_ok and corrections.get("remove_silence"):
+        actual_duration = _probe_min_duration(output_video, duration)
+        duration = actual_duration
+        subtitles = _clamp_subtitles_to_duration(subtitles, actual_duration)
+        if reference.get("subtitles"):
+            reference = {**reference, "subtitles": _clamp_subtitles_to_duration(reference["subtitles"], actual_duration)}
 
     return {
         **layout,
@@ -431,7 +491,7 @@ def render_project_video(
         "height": h,
         "duration": duration,
         "ducking_applied": bool(source_has_audio and has_music and ducking_enabled),
-        "success": proc.returncode == 0 and os.path.exists(output_video),
+        "success": render_ok,
         "stderr": proc.stderr[-400:] if proc.returncode != 0 else "",
     }
 

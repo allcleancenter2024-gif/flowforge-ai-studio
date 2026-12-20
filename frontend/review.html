@@ -147,6 +147,9 @@ function toggleSubtitles() {
     document.getElementById('subToggleBtn').textContent = showSubtitles ? '자막 ON' : '자막 OFF';
 }
 
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
 init();
 </script>
 </body>

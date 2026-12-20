@@ -314,8 +314,26 @@ def test_srt_rounding_and_xml_attributes():
     import xml.etree.ElementTree as ET
     from app.worker_media import _format_srt_time, export_davinci_fcpxml
     assert _format_srt_time(1.9999) == "00:00:02,000"
-    xml = export_davinci_fcpxml("test", 'Title "A" & B', [{"start": 0, "text": 'Say "hello" & <bye>'}])
-    ET.fromstring(xml)
+    xml = export_davinci_fcpxml(
+        "test",
+        'Title "A" & B',
+        [
+            {"start": 0, "end": 2.5, "text": 'Say "hello" & <bye>'},
+            {"start": 595.0, "end": 604.5, "text": "Long form marker"},
+        ],
+    )
+    root = ET.fromstring(xml)
+    gap = root.find(".//gap")
+    markers = root.findall(".//marker")
+    assert gap is not None and "/" in gap.attrib["duration"]
+    gap_num, gap_den = gap.attrib["duration"].rstrip("s").split("/")
+    gap_sec = int(gap_num) / int(gap_den)
+    assert gap_sec >= 605.0
+    assert len(markers) == 2
+    for m in markers:
+        assert m.attrib["duration"] == "100/3000s"
+        num, den = m.attrib["start"].rstrip("s").split("/")
+        assert int(num) / int(den) <= gap_sec
 
 
 def test_media_slot_serializes_processes(client, tmp_path):

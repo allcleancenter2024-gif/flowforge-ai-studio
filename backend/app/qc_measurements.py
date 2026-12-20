@@ -10,10 +10,33 @@ from .media_guard import serialized_media
 from .subtitle_renderer import filter_path
 
 METRIC_KEYS = ("resolution_sharpness", "frame_stability", "audio_loudness", "silence_residue", "subtitle_sync", "font_readability")
-POLICY = {"target_lufs": -14.0, "max_true_peak_dbtp": -1.0, "silence_db": -35,
-          "silence_min_seconds": .4, "max_silence_ratio": .10,
-          "max_bad_frame_ratio": .05, "sync_tolerance_seconds": .3,
-          "min_laplacian_variance": 80.0, "min_text_contrast": 4.5}
+DEFAULT_POLICY = {"target_lufs": -14.0, "max_true_peak_dbtp": -1.0, "silence_db": -35,
+                  "silence_min_seconds": .4, "max_silence_ratio": .10,
+                  "max_bad_frame_ratio": .05, "sync_tolerance_seconds": .3,
+                  "min_laplacian_variance": 80.0, "min_text_contrast": 4.5}
+
+
+def load_policy(policy_path=None):
+    policy = dict(DEFAULT_POLICY)
+    candidate = policy_path or os.getenv("QC_POLICY_PATH") or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "config",
+        "qc_policy.json",
+    )
+    if candidate and os.path.isfile(candidate):
+        try:
+            with open(candidate, encoding="utf-8") as fh:
+                overrides = json.load(fh)
+            if isinstance(overrides, dict):
+                for key, default_val in DEFAULT_POLICY.items():
+                    if key in overrides and isinstance(overrides[key], (int, float)) and not isinstance(overrides[key], bool):
+                        policy[key] = type(default_val)(overrides[key])
+        except (OSError, ValueError):
+            pass
+    return policy
+
+
+POLICY = load_policy()
 
 
 def run(command, timeout=120, binary=False):
