@@ -13,14 +13,19 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("WATCH_FLOW_DIR", str(tmp_path / "watch" / "flow"))
     monkeypatch.setenv("WATCH_MUSIC_DIR", str(tmp_path / "watch" / "music"))
     monkeypatch.setenv("LM_STUDIO_API_BASE", "http://127.0.0.1:12345/v1")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'data' / 'test.db').as_posix()}")
 
     import importlib
+    import app.db as db_mod
     import app.router_hybrid as rh
     import app.report_generator as rg
     import app.worker_qc as wq
     import app.worker_media as wm
     import app.main as main_mod
 
+    importlib.reload(db_mod)
+    db_mod.init_db()
     importlib.reload(rh)
 
     importlib.reload(rg)
@@ -196,3 +201,29 @@ def test_video_upload_and_audio_ducking_settings(client, tmp_path):
     ren = client.post(f"/api/projects/{pid}/render?resolution=720p")
     assert ren.status_code == 200
     assert ren.json()["render"]["ducking_applied"] is True
+
+
+def test_hybrid_router_lm_studio_failure_falls_back_to_gemini(client, monkeypatch):
+    import app.router_hybrid as rh
+
+    client.post("/api/ai/gemini/config", json={"api_key": "AIzaMockKey123", "model": "gemini-2.5-flash"})
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        class Resp:
+            def __init__(self, code, data):
+                self.status_code = code
+                self._data = data
+                self.text = str(data)
+
+            def json(self):
+                return self._data
+
+        if "generativelanguage.googleapis.com" in url:
+            return Resp(200, {"candidates": [{"content": {"parts": [{"text": "Gemini 폴백 응답 성공"}]}}]})
+        raise ConnectionError("LM Studio down")
+
+    monkeypatch.setattr(rh.requests, "post", fake_post)
+    res = rh.call_hybrid_ai("테스트 프롬프트", provider="auto")
+    assert res["provider"] == "gemini"
+    assert res["fallback_used"] is True
+    assert "Gemini 폴백 응답 성공" in res["text"]
