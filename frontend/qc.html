@@ -57,6 +57,7 @@
         <button class="secondary" onclick="downloadReport('html')">HTML 대시보드 (.html) 다운로드</button>
     </div>
 
+    <div class="panel"><h2>실시간 작업 진행률</h2><div id="jobsList" aria-live="polite"></div></div>
     <div class="summary">
         <div>
             <div style="font-size:0.9rem;color:var(--muted);">통과 기준: 모든 6개 항목 <strong>70점 이상</strong> (미달 시 자동 재생성 트리거)</div>
@@ -66,6 +67,7 @@
     </div>
 
     <div id="metricsGrid" class="grid"></div>
+    <div class="panel"><h2>측정 정책 및 오류</h2><pre id="measurementPolicy" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div>
 
     <div class="panel">
         <h2>원인 분석</h2>
@@ -73,11 +75,12 @@
     </div>
 
     <div class="panel">
-        <h2>LM Studio 해결 방법 및 재생성 가이드</h2>
+        <h2>측정 근거 기반 해결 방법 및 보정 내역</h2>
         <div id="remediationGuide" class="guide">QC 측정 결과가 여기에 표시됩니다.</div>
     </div>
 </div>
 
+<script src="jobs-live.js"></script>
 <script>
 const API_BASE = ['3000', '3100', '80', ''].includes(window.location.port) ? '' : `http://${window.location.hostname}:8100`;
 const LABELS = {
@@ -85,8 +88,8 @@ const LABELS = {
     frame_stability: '프레임 안정성',
     audio_loudness: '오디오 라우드니스',
     silence_residue: '무음 잔존율',
-    subtitle_sync: '자막 싱크 정확도',
-    font_readability: '폰트 / 오버레이 가독성'
+    subtitle_sync: 'ASR 기준 자막 타이밍',
+    font_readability: '자막 표시 / 대비'
 };
 
 async function init() {
@@ -104,6 +107,14 @@ async function init() {
         sel.appendChild(opt);
     });
     loadQC();
+    let previous = {};
+    FlowForgeJobs.connect(API_BASE, document.getElementById('jobsList'), jobs => {
+        const selected = document.getElementById('projSelect').value;
+        const current = jobs.find(job => job.id === selected);
+        if (current && previous[selected] && previous[selected] !== current.status &&
+            ['completed', 'needs_manual_review'].includes(current.status)) loadQC().catch(() => {});
+        previous = Object.fromEntries(jobs.map(job => [job.id, job.status]));
+    });
 }
 
 async function loadQC() {
@@ -135,32 +146,46 @@ async function runQC(simulateFail) {
 
 function renderQC(data) {
     const badge = document.getElementById('statusBadge');
-    const isPass = data.overall_status === 'PASS';
-    badge.textContent = `${data.overall_status} · ${data.score}점`;
-    badge.className = 'badge ' + (isPass ? 'pass' : 'fail');
+    const mode = data.measurement_mode || 'legacy_unverified';
+    const status = mode === 'legacy_unverified' ? 'NEEDS_REVIEW' : data.overall_status;
+    const score = Number.isFinite(data.score) ? `${data.score}점` : '점수 확인 필요';
+    badge.textContent = `${status} · ${score}`;
+    badge.className = 'badge ' + (status === 'PASS' && mode === 'measured' ? 'pass' : 'fail');
     document.getElementById('summaryMeta').textContent =
-        `프로젝트: ${data.project_id} · 재생성 트리거: ${data.retry_triggered ? '예 (자동 재시도 큐 등록)' : '아니오'}`;
-
+        `프로젝트: ${data.project_id} · ${mode === 'simulation' ? '시뮬레이션 (영상 판정·자동 재생성 없음)' : mode === 'measured' ? '실제 측정' : '재측정 필요'} · 평균은 측정된 항목 기준 · 재시도: ${data.retry_count || 0}/${data.max_retries ?? 3}`;
     const grid = document.getElementById('metricsGrid');
-    grid.innerHTML = '';
-    Object.entries(data.metrics || {}).forEach(([k, v]) => {
-        const ok = v >= (data.threshold || 70);
-        const card = document.createElement('div');
+    grid.replaceChildren();
+    for (const [key, label] of Object.entries(LABELS)) {
+        const value = data.metrics?.[key];
+        const valid = Number.isFinite(value);
+        const measured = valid && mode === 'measured';
+        const ok = measured && value >= (data.threshold ?? 70);
+        const card = document.createElement('article');
         card.className = 'metric-card';
-        card.innerHTML = `
-            <div class="metric-head"><span>${LABELS[k] || k}</span><strong style="color:${ok ? '#4ade80' : '#f87171'}">${ok ? 'PASS' : 'FAIL'}</strong></div>
-            <div class="metric-val">${v}<small style="font-size:0.9rem;color:var(--muted)">/100</small></div>
-            <div class="bar-bg"><div class="bar-fill" style="width:${v}%;background:${ok ? '#22c55e' : '#ef4444'}"></div></div>
-        `;
-        grid.appendChild(card);
-    });
-
-    const causes = document.getElementById('causesList');
-    causes.innerHTML = (data.root_causes && data.root_causes.length)
-        ? data.root_causes.map(c => `<li>${c}</li>`).join('')
-        : '<li>모든 항목이 70점 이상을 통과했습니다.</li>';
-
-    document.getElementById('remediationGuide').textContent = data.remediation_guide || '특이사항 없음';
+        const head = document.createElement('div'); head.className = 'metric-head';
+        head.textContent = `${label} · ${mode === 'simulation' ? '시뮬레이션' : measured ? (ok ? 'PASS' : 'FAIL') : '확인 필요'}`;
+        const number = document.createElement('div'); number.className = 'metric-val';
+        number.textContent = valid ? `${value}/100` : '확인 필요';
+        const progress = document.createElement('progress');
+        progress.max = 100; progress.value = valid ? Math.min(100, Math.max(0, value)) : 0;
+        progress.style.width = '100%'; progress.setAttribute('aria-label', label);
+        const details = document.createElement('details');
+        const summary = document.createElement('summary'); summary.textContent = '측정 방법·근거';
+        const evidence = document.createElement('pre');
+        evidence.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem';
+        evidence.textContent = JSON.stringify(data.measurements?.[key] || {status:'unverified'}, null, 2);
+        details.append(summary, evidence); card.append(head, number, progress, details); grid.append(card);
+    }
+    const causes = document.getElementById('causesList'); causes.replaceChildren();
+    for (const cause of (data.root_causes?.length ? data.root_causes : ['측정 결과와 판정 범위를 확인하세요.'])) {
+        const item = document.createElement('li'); item.textContent = cause; causes.append(item);
+    }
+    document.getElementById('remediationGuide').textContent = data.remediation_guide || '측정 근거를 확인하세요.';
+    document.getElementById('measurementPolicy').textContent = JSON.stringify({
+        policy: data.policy || {}, errors: data.measurement_errors || [],
+        applied_corrections: data.applied_corrections || {}, proposed_corrections: data.corrections || {},
+        limitations: ['선명도·블랙·정지 구간은 휴리스틱 정책', '자막 타이밍은 ASR 참조와 비교', '글리프 대비는 최대 8개 이벤트 중간 시점 표본 검사']
+    }, null, 2);
 }
 
 function downloadReport(fmt) {

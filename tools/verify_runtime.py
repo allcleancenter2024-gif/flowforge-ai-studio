@@ -1,0 +1,68 @@
+"""Exercise the deployed API, worker, Nginx SSE and restart persistence."""
+import json
+import pathlib
+import sys
+import time
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ARTIFACT = ROOT / "docs/reports/v1.3.0/runtime-verification.json"
+BASE = "http://127.0.0.1:3100"
+
+def request(path, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(BASE + path, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as response:
+        return json.load(response)
+
+for attempt in range(30):
+    try:
+        health = request("/health")
+        assert health["version"] == "1.3.0"
+        break
+    except Exception:
+        if attempt == 29:
+            raise
+        time.sleep(1)
+
+if "--after-restart" in sys.argv:
+    result = json.loads(ARTIFACT.read_text(encoding="utf-8"))
+    job = request("/api/jobs/" + result["project_id"])
+    assert job["status"] == result["final_status"]
+    result["restart_persistence"] = "passed"
+else:
+    result = {"health": health, "pages": {}}
+    for page in ("/", "/qc.html", "/review.html", "/jobs-live.js"):
+        with urllib.request.urlopen(BASE + page, timeout=5) as response:
+            assert response.status == 200
+            result["pages"][page] = response.status
+    project = request("/api/projects", {"title": "v1.3 runtime verification", "script": "FlowForge worker and SSE verification", "target_resolution": "720p"})
+    pid = result["project_id"] = project["project_id"]
+    queued = request(f"/api/projects/{pid}/render?async_mode=true", {})
+    assert queued["status"] == "queued"
+    started = time.monotonic()
+    states = []
+    with urllib.request.urlopen(BASE + "/api/jobs/stream", timeout=15) as stream:
+        assert stream.headers.get_content_type() == "text/event-stream"
+        for line in stream:
+            if line.startswith(b"data: "):
+                jobs = json.loads(line[6:])["jobs"]
+                current = next((job for job in jobs if job["id"] == pid), None)
+                if current:
+                    states.append({"status": current["status"], "progress": current["progress"]})
+                    if current["status"] in ("completed", "needs_manual_review", "failed"):
+                        break
+            if time.monotonic() - started > 90:
+                raise TimeoutError("worker did not finish within 90 seconds")
+    assert states and states[-1]["status"] == "completed", states
+    result["sse_states"] = states
+    result["sse_elapsed_seconds"] = round(time.monotonic() - started, 2)
+    result["final_status"] = states[-1]["status"]
+    req = urllib.request.Request(BASE + f"/api/review/{pid}/stream", headers={"Range": "bytes=0-1023"})
+    with urllib.request.urlopen(req, timeout=5) as response:
+        assert response.status == 206 and len(response.read()) == 1024
+        result["range_status"] = response.status
+    result["restart_persistence"] = "pending"
+
+ARTIFACT.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print(json.dumps(result, ensure_ascii=False, indent=2))

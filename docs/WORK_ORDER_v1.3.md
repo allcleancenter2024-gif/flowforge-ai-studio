@@ -1,53 +1,28 @@
-# WORK_ORDER_v1.3.md — FlowForge AI Studio 최종 출시 작업 지시서 (82% → 100%)
+# WORK_ORDER_v1.3 — 안정화 구현 및 검증 기록
 
-- **작성 기준 일시:** 2026-12-20 (일) 14:37 KST
-- **대상 경로:** `D:\FlowForge AI Studio`
-- **현재 상태:** `v1.2.0` (`e7df7ea`) + 미커밋 13건 (공정률 **82%**)
-- **목표 상태:** `v1.3.0` 정식 릴리즈 (공정률 **100%**)
-- **실행 환경:** Windows 11 (PowerShell), Docker Compose, FastAPI, SQLite, FFmpeg, faster-whisper, Android PWA
+- 기준일: 2026-12-20
+- 대상: D:\FlowForge AI Studio
+- 코드 버전: 1.3.0
+- 해당 안정화 단계: 5/5 완료
+- 완료 근거: [통합 보고서](../단계별%20완료%20보고서.md), [반응형 대시보드](progress-dashboard.html)
 
----
+기존 문서는 WO-13-01의 Git 커밋 지시 이후 코드 블록이 끝나지 않은 상태였다. Git 이력으로 해당 정리의 완료를 확인했다. 아래 WO-13-02~05는 이번 실제 점검에서 확인된 남은 안정화 항목을 정리한 범위다. 원래 제품 전체의 최종 출시는 후속 인수 검증을 포함해 판정한다.
 
-## 0. 공통 실행 원칙 (Non-Negotiable Rules)
+| 항목 | 상태 | 내용과 근거 |
+| --- | --- | --- |
+| WO-13-01 저장소·실행 환경 | 완료 | data/ 제외 및 기능별 커밋은 기존 이력 b97fb5d~8a8faba에서 확인. 이번 작업은 FFmpeg 교착·API 자동 재시작 문제를 수정. |
+| WO-13-02 영속 큐·실행 제한 | 완료 | 보존형 DB 마이그레이션, 워커 선점·복구, 공유 잠금, QC 최대 3회 재시도 및 수동 검수 종료. |
+| WO-13-03 실시간 검수 | 완료 | SSE API와 QC/review 공통 UI, Nginx 스트리밍 설정, 재연결. |
+| WO-13-04 회귀 검증 | 완료 | 29개 테스트, 4개 출력 해상도, 10분 합성 영상 진행률, pip check, Nginx 설정 검증. |
+| WO-13-05 운영·문서 정합성 | 완료 | 세 서비스 healthy, 실제 워커 렌더링·SSE·Range, 재시작 후 이력 보존, 단계별 Markdown/HTML 생성. |
 
-1. **유료 외부 API 0원 유지:** 모든 추론·자막·오디오·렌더링은 Gemini(무료/할당량 내) + LM Studio(로컬 폴백) + 로컬 엔진(`faster-whisper`, FFmpeg)으로만 동작한다.
-2. **작업 순서 준수:** `WO-13-01` → `WO-13-05` 순으로 실행하며, 각 단계의 **완료 기준(DoD)**을 통과한 뒤 다음 단계로 이동한다.
-3. **리소스 안전장치:** 무거운 미디어 처리(STT, 2K/4K 업스케일링)는 동시 실행 수 `1`을 초과하지 않는다.
-4. **무한 루프 차단:** QC 70점 미만 자동 재시도는 최대 `3회`로 제한하고, 초과 시 수동 검수(`needs_manual_review`) 상태로 종료한다.
+## 공통 실행 원칙 반영
 
----
+동시 무거운 미디어 처리 1개, 최초 실행 이후 QC 재시도 최대 3회, 설정을 낮추면 해당 횟수 적용. Gemini 호출은 기존 사용자 설정을 사용하며 요금제나 할당량을 변경하지 않았다.
 
-## WO-13-01. `data/` 제외 및 기능별 5개 커밋 분할 정리 (+4% → 86%)
+## 후속 인수 검증 및 구현
 
-### 목적
-미추적 상태인 `data/` 폴더(로컬 DB·업로드·렌더링 파일)의 저장소 유입을 차단하고, 현재 작업 트리의 13개 변경 항목을 기능 단위 커밋으로 정리한다.
-
-### 대상 파일
-- `.gitignore`, `.env.example`, `docker-compose.yml`, `backend/requirements.txt`, `backend/requirements-dev.txt`
-- `backend/app/db.py`, `backend/app/main.py`, `backend/app/router_hybrid.py`, `backend/app/worker_media.py`
-- `frontend/review.html`, `tests/test_pipeline.py`, `docs/`
-
-### 실행 지시 (PowerShell)
-```powershell
-cd "D:\FlowForge AI Studio"
-
-# 1. data/ 무시 규칙 보강
-if (-not (Select-String -Path .gitignore -Pattern '^data/?$' -Quiet)) {
-    Add-Content -Path .gitignore -Value "`n# Runtime & local database files`ndata/"
-}
-
-# 2. 기능별 5개 커밋 분할
-git add .gitignore .env.example docker-compose.yml backend/requirements.txt backend/requirements-dev.txt
-git commit -m "chore: ignore data directory and update docker, env, and dependencies"
-
-git add backend/app/db.py backend/app/main.py backend/app/router_hybrid.py backend/app/worker_media.py
-git commit -m "feat: add db persistence layer and integrate with hybrid router and media worker"
-
-git add frontend/review.html
-git commit -m "feat: update review player UI to sync with backend persistence"
-
-git add tests/test_pipeline.py
-git commit -m "test: update pipeline tests for db layer and media worker"
-
-git add docs/
-git commit -m "docs: add project documentation and analysis reports"
+- 실제 사용자 영상의 무음 제거→STT→렌더링 전체 경로 및 발화 싱크 확인.
+- QC 6개 지표의 실제 측정 및 실패 원인별 자동 파라미터 보정. 현재 일부 지표는 근사치.
+- Android 실기기 및 DaVinci Resolve 가져오기 검증. PWA 설치·오프라인 동작 확인.
+- Git 커밋·원격 Push·릴리즈 태그는 이번 작업에서 실행하지 않았고 변경은 작업 트리에 유지.

@@ -48,3 +48,4 @@ data/output/*
 
 # Runtime & local database files
 data/
+.pytest_tmp/

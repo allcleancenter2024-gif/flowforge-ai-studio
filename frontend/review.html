@@ -62,6 +62,7 @@
     </div>
 </div>
 
+<script src="jobs-live.js"></script>
 <script>
 const API_BASE = ['3000', '3100', '80', ''].includes(window.location.port) ? '' : `http://${window.location.hostname}:8100`;
 let showSubtitles = true;
@@ -110,21 +111,8 @@ async function init() {
     if (sel.value) loadVideo();
 }
 
-async function loadJobs() {
-    const box = document.getElementById('jobsList');
-    try {
-        const data = await fetch(`${API_BASE}/api/jobs`).then(r => r.json());
-        const jobs = data.jobs || [];
-        if (!jobs.length) { box.textContent = '등록된 작업 이력이 없습니다.'; return; }
-        box.innerHTML = jobs.map(j =>
-            `<div style="padding:0.45rem 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
-                <span><strong>${j.id}</strong> · ${j.filename}</span>
-                <span>상태: <strong>${j.status}</strong> (${j.progress}%) · 엔진: ${j.llm_provider}</span>
-            </div>`
-        ).join('');
-    } catch {
-        box.textContent = '작업 이력을 불러오지 못했습니다.';
-    }
+function loadJobs() {
+    FlowForgeJobs.connect(API_BASE, document.getElementById('jobsList'));
 }
 
 async function loadVideo() {

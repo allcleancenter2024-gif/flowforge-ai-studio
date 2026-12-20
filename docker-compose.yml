@@ -20,8 +20,10 @@ services:
       - FONTS_DIR=/app/assets/fonts
       - OUTPUT_VIDEOS_DIR=/app/outputs/videos
       - OUTPUT_REPORTS_DIR=/app/outputs/reports
-      - QC_THRESHOLD=70
-      - MAX_RETRY_COUNT=3
+      - HF_HOME=/app/data/models/huggingface
+      - QC_LOCAL_DIAGNOSIS=${QC_LOCAL_DIAGNOSIS:-0}
+      - QC_THRESHOLD=${QC_THRESHOLD:-70}
+      - MAX_RETRY_COUNT=${MAX_RETRY_COUNT:-3}
     volumes:
       - ./data:/app/data
       - ./assets:/app/assets
@@ -35,7 +37,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
 
   worker:
     build:
@@ -55,6 +57,10 @@ services:
       - FONTS_DIR=/app/assets/fonts
       - OUTPUT_VIDEOS_DIR=/app/outputs/videos
       - OUTPUT_REPORTS_DIR=/app/outputs/reports
+      - QC_THRESHOLD=${QC_THRESHOLD:-70}
+      - MAX_RETRY_COUNT=${MAX_RETRY_COUNT:-3}
+      - HF_HOME=/app/data/models/huggingface
+      - QC_LOCAL_DIAGNOSIS=${QC_LOCAL_DIAGNOSIS:-0}
     volumes:
       - ./data:/app/data
       - ./assets:/app/assets
@@ -66,7 +72,7 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import os; assert os.path.isdir('/app/data') and os.path.isdir('/app/outputs')"]
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.path.getmtime('/app/data/worker.heartbeat') < 30"]
       interval: 15s
       timeout: 5s
       retries: 3

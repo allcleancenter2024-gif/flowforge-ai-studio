@@ -1,11 +1,17 @@
 import os
 import json
+import asyncio
+import re
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request, BackgroundTasks
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional, Dict, Any
+
+from .media_guard import serialized_media
+from starlette.concurrency import run_in_threadpool
+from .version import VERSION
 
 from .router_hybrid import (
     check_lm_studio_health,
@@ -23,9 +29,9 @@ from .worker_media import (
     render_project_video,
     transcribe_video_to_subtitles,
 )
-from .worker_qc import run_qc_check
+from .worker_qc import run_qc_check, MAX_RETRY_COUNT, persist_qc_result
 from .report_generator import generate_reports
-from .db import init_db, create_job, update_job, list_jobs, get_job
+from .db import init_db, create_job, update_job, list_jobs, get_job, enqueue_render
 
 
 @asynccontextmanager
@@ -38,7 +44,7 @@ async def lifespan(app_instance: FastAPI):
 app = FastAPI(
     title="FlowForge AI Studio API",
     description="Independent Zero-Paid-API Automated Video Production Pipeline",
-    version="1.2.0",
+    version=VERSION,
     lifespan=lifespan,
 )
 
@@ -115,7 +121,15 @@ class HybridImportRequest(BaseModel):
 
 class QCRunRequest(BaseModel):
     override_metrics: Optional[Dict[str, int]] = None
-    retry_count: int = 0
+    retry_count: int = Field(default=0, ge=0, le=3)
+
+    @field_validator("override_metrics")
+    @classmethod
+    def valid_metrics(cls, value):
+        from .worker_qc import METRIC_KEYS
+        if value is not None and (set(value) != set(METRIC_KEYS) or any(not 0 <= score <= 100 for score in value.values())):
+            raise ValueError("Exactly six QC metrics with scores from 0 to 100 are required")
+        return value
 
 
 class GeminiConfigRequest(BaseModel):
@@ -140,11 +154,31 @@ class JobCreateRequest(BaseModel):
     id: Optional[str] = None
     filename: str
     status: str = "pending"
-    progress: int = 0
+    progress: int = Field(default=0, ge=0, le=100)
     llm_provider: str = "auto"
 
 
+def _validate_project_id(project_id: str):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", project_id):
+        raise HTTPException(status_code=400, detail="Invalid project identifier")
+
+
+@app.middleware("http")
+async def validate_project_routes(request: Request, call_next):
+    # Validate before any route can join an identifier with a filesystem path.
+    from urllib.parse import unquote
+    parts = unquote(request.url.path).split("/")
+    if len(parts) > 3 and parts[1] == "api" and parts[2] in {"projects", "qc", "review"}:
+        try:
+            _validate_project_id(parts[3])
+        except HTTPException as error:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": error.detail}, status_code=error.status_code)
+    return await call_next(request)
+
+
 def _project_path(project_id: str, filename: str) -> str:
+    _validate_project_id(project_id)
     proj_dir = os.path.join(PROJECTS_DIR, project_id)
     os.makedirs(proj_dir, exist_ok=True)
     return os.path.join(proj_dir, filename)
@@ -165,16 +199,8 @@ def _auto_subtitles_from_script(script: str) -> List[Dict[str, Any]]:
 
 @app.get("/health")
 def health_check():
-    lm = check_lm_studio_health()
-    gem = check_gemini_status()
-    return {
-        "status": "healthy",
-        "lm_studio": lm["status"],
-        "lm_studio_detail": lm,
-        "gemini": gem["status"],
-        "gemini_detail": gem,
-        "version": "1.2.0",
-    }
+    # Liveness must stay independent of optional AI services.
+    return {"status": "healthy", "version": VERSION}
 
 
 @app.get("/api/ai/status")
@@ -221,6 +247,25 @@ def api_create_job(payload: JobCreateRequest):
         llm_provider=payload.llm_provider,
     )
     return {"message": "Job created", "job": job}
+
+
+async def job_events(request: Request):
+    previous = None
+    while not await request.is_disconnected():
+        jobs = await run_in_threadpool(list_jobs, limit=100)
+        payload = json.dumps({"jobs": jobs}, ensure_ascii=False)
+        if payload != previous:
+            yield f"event: jobs\ndata: {payload}\n\n"
+            previous = payload
+        else:
+            yield ": heartbeat\n\n"
+        await asyncio.sleep(1)
+
+
+@app.get("/api/jobs/stream")
+async def stream_jobs(request: Request):
+    return StreamingResponse(job_events(request), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/jobs/{job_id}")
@@ -384,6 +429,14 @@ def _find_source_video(project_id: str) -> Optional[str]:
     return None
 
 
+def _save_transcription_reference(project_id, source_path, transcription):
+    stat = os.stat(source_path)
+    reference = {"origin": "faster-whisper", "subtitles": transcription["subtitles"],
+                 "source_path": source_path, "source_size": stat.st_size, "source_mtime_ns": stat.st_mtime_ns}
+    with open(_project_path(project_id, "transcription_reference.json"), "w", encoding="utf-8") as output:
+        json.dump(reference, output, ensure_ascii=False, indent=2)
+
+
 @app.post("/api/projects/{id}/upload-video")
 async def upload_project_video(
     id: str,
@@ -404,11 +457,13 @@ async def upload_project_video(
 
     transcription = {"success": False, "subtitles": []}
     if auto_transcribe:
-        transcription = transcribe_video_to_subtitles(dest_path, model_size=model_size, language=language)
+        transcription = await run_in_threadpool(transcribe_video_to_subtitles, dest_path, model_size=model_size, language=language)
         if transcription["success"] and transcription["subtitles"]:
             with open(_project_path(id, "subtitles.json"), "w", encoding="utf-8") as f:
                 json.dump({"project_id": id, "subtitles": transcription["subtitles"]}, f, ensure_ascii=False, indent=2)
 
+    if transcription.get("success") and transcription.get("subtitles"):
+        _save_transcription_reference(id, dest_path, transcription)
     return {
         "message": "영상이 업로드되었습니다." + (" 자막 자동 추출 완료." if transcription.get("success") else ""),
         "video_path": dest_path,
@@ -425,6 +480,8 @@ def transcribe_project(id: str, model_size: str = "tiny", language: Optional[str
     if res["success"] and res["subtitles"]:
         with open(_project_path(id, "subtitles.json"), "w", encoding="utf-8") as f:
             json.dump({"project_id": id, "subtitles": res["subtitles"]}, f, ensure_ascii=False, indent=2)
+    if res["success"] and res["subtitles"]:
+        _save_transcription_reference(id, src, res)
     return res
 
 
@@ -445,36 +502,66 @@ def update_audio_settings(id: str, payload: AudioSettingsUpdate):
     return {"message": "BGM 오디오 덕킹 설정이 저장되었습니다.", "audio_settings": payload.model_dump()}
 
 
+@serialized_media
 def _execute_render_task(id: str, target_res: str) -> Dict[str, Any]:
+    try:
+        return _render_attempts(id, target_res)
+    except Exception as error:
+        update_job(id, status="failed", progress=100, error_message=str(error))
+        raise
+
+
+def _render_attempts(id: str, target_res: str) -> Dict[str, Any]:
+    get_project(id)
     subs = get_subtitles(id).get("subtitles", [])
     overlay = get_overlays(id)
     audio_cfg = get_audio_settings(id)
     src_video = _find_source_video(id)
-    create_job(job_id=id, filename=f"{id}.mp4", status="processing", progress=10, llm_provider="auto")
-    res = render_project_video(
-        id,
-        subs,
-        overlay=overlay,
-        resolution=target_res,
-        output_dir=OUTPUT_VIDEOS_DIR,
-        source_video_path=src_video,
-        ducking_enabled=audio_cfg.get("ducking_enabled", True),
-        ducking_threshold=audio_cfg.get("ducking_threshold", 0.03),
-        ducking_ratio=audio_cfg.get("ducking_ratio", 6.0),
-        bgm_volume=audio_cfg.get("bgm_volume", 0.35),
-        job_id=id,
-    )
-    if not res["success"]:
-        update_job(id, status="failed", progress=100, error_message=res["stderr"])
-        return {"success": False, "render": res}
-    qc = run_qc_check(id, video_path=res["output_video"])
-    final_status = "completed" if qc.get("overall_status") == "PASS" else "qc_failed"
-    update_job(id, status=final_status, progress=100, error_message=None if final_status == "completed" else "QC score below 70")
+    update_job(id, status="processing", progress=1, error_message=None)
+    max_retries = max(0, min(3, MAX_RETRY_COUNT))
+    first_retry = min(max_retries, (get_job(id) or {}).get("retry_count", 0))
+    from .qc_measurements import load_context
+    context = load_context(id)
+    corrections = {}
+    for retry in range(first_retry, max_retries + 1):
+        update_job(id, retry_count=retry)
+        res = render_project_video(
+            id,
+            subs,
+            overlay=overlay,
+            resolution=target_res,
+            output_dir=OUTPUT_VIDEOS_DIR,
+            source_video_path=src_video,
+            ducking_enabled=audio_cfg.get("ducking_enabled", True),
+            ducking_threshold=audio_cfg.get("ducking_threshold", 0.03),
+            ducking_ratio=audio_cfg.get("ducking_ratio", 6.0),
+            bgm_volume=audio_cfg.get("bgm_volume", 0.35),
+            job_id=id,
+            corrections=corrections,
+            reference=context.get("reference", {}),
+        )
+        if not res["success"]:
+            update_job(id, status="failed", progress=100, error_message=res["stderr"])
+            return {"success": False, "render": res}
+        context["render"] = res
+        context["target_resolution"] = target_res
+        with open(_project_path(id, "render_manifest.json"), "w", encoding="utf-8") as manifest:
+            json.dump(res, manifest, ensure_ascii=False, indent=2)
+        qc = run_qc_check(id, video_path=res["output_video"], retry_count=retry, automatic_retry=True, context=context)
+        if qc.get("overall_status") == "PASS":
+            update_job(id, status="completed", progress=100, error_message=None)
+            return {"success": True, "render": res, "qc": qc}
+        if not qc.get("retry_eligible", True):
+            break
+        corrections.update(qc.get("corrections", {}))
+        if retry < max_retries:
+            update_job(id, status="processing", progress=0, error_message="QC retry")
+    update_job(id, status="needs_manual_review", progress=100, error_message="QC retries exhausted")
     return {"success": True, "render": res, "qc": qc}
 
 
 @app.post("/api/projects/{id}/render")
-def render_project(id: str, background_tasks: BackgroundTasks, resolution: Optional[str] = None, async_mode: bool = False):
+def render_project(id: str, resolution: Optional[str] = None, async_mode: bool = False):
     _ensure_dirs()
     meta_file = os.path.join(PROJECTS_DIR, id, "meta.json")
     target_res = resolution or "1080p"
@@ -485,11 +572,21 @@ def render_project(id: str, background_tasks: BackgroundTasks, resolution: Optio
                 target_res = meta.get("target_resolution", "1080p")
     if target_res not in RESOLUTION_MAP:
         raise HTTPException(status_code=400, detail="Invalid resolution preset.")
+    get_project(id)
     if async_mode:
-        create_job(job_id=id, filename=f"{id}.mp4", status="queued", progress=0, llm_provider="auto")
-        background_tasks.add_task(_execute_render_task, id, target_res)
+        try:
+            enqueue_render(id, target_res)
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error))
         return {"message": "비동기 렌더링 큐에 등록되었습니다.", "job_id": id, "status": "queued"}
-    outcome = _execute_render_task(id, target_res)
+    from .media_guard import media_slot
+    # Reserve while owning the slot so the worker cannot claim a synchronous request.
+    with media_slot():
+        try:
+            enqueue_render(id, target_res)
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error))
+        outcome = _execute_render_task(id, target_res)
     if not outcome["success"]:
         raise HTTPException(status_code=500, detail=f"FFmpeg render failed: {outcome['render']['stderr']}")
     return {"message": "최종 영상 렌더링 및 QC 완료", "render": outcome["render"], "qc": outcome["qc"]}
@@ -500,7 +597,12 @@ def upscale_project(id: str, resolution: str = "1080p"):
     if resolution not in RESOLUTION_MAP:
         raise HTTPException(status_code=400, detail="Invalid resolution preset. Use 720p, 1080p, 2K, or 4K.")
     w, h = RESOLUTION_MAP[resolution]
-    return {"message": f"Upscale queued for project {id} to {resolution}", "resolution": resolution, "dimensions": {"width": w, "height": h}}
+    get_project(id)
+    try:
+        enqueue_render(id, resolution)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+    return {"message": f"Upscale queued for project {id} to {resolution}", "job_id": id, "status": "queued", "resolution": resolution, "dimensions": {"width": w, "height": h}}
 
 
 @app.get("/api/watch")
@@ -538,11 +640,20 @@ def export_resolve_timeline(id: str):
 
 
 @app.post("/api/qc/{id}/run")
+@serialized_media
 def run_project_qc(id: str, payload: Optional[QCRunRequest] = None):
     video_path = os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4")
     override = payload.override_metrics if payload else None
     retry_count = payload.retry_count if payload else 0
-    return run_qc_check(id, video_path=video_path, override_metrics=override, retry_count=retry_count)
+    result = run_qc_check(id, video_path=video_path, override_metrics=override, retry_count=retry_count)
+    if result["retry_eligible"] and get_job(id) and os.path.exists(os.path.join(PROJECTS_DIR, id, "meta.json")):
+        try:
+            enqueue_render(id, get_project(id).get("target_resolution", "1080p"))
+            result["retry_triggered"] = True
+        except ValueError:
+            pass
+        persist_qc_result(result)
+    return result
 
 
 @app.get("/api/qc/{id}")
@@ -551,7 +662,14 @@ def get_qc_results(id: str):
     if not os.path.exists(qc_path):
         return run_qc_check(id, video_path=os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4"))
     with open(qc_path, "r", encoding="utf-8") as f:
-        return json.load(f)
+        result = json.load(f)
+    if result.get("measurement_mode") is None:
+        result["legacy_overall_status"] = result.get("overall_status")
+        result["overall_status"] = "NEEDS_REVIEW"
+        result["measurement_mode"] = "legacy_unverified"
+        result["remediation_guide"] = "구버전 QC 기록입니다. 실제 측정을 다시 실행하세요."
+        result["retry_triggered"] = False
+    return result
 
 
 @app.get("/api/qc/{id}/report/{fmt}")
@@ -591,11 +709,22 @@ def stream_review_video(id: str, request: Request):
     if not range_header:
         return FileResponse(video_path, media_type="video/mp4")
 
-    bytes_unit, bytes_range = range_header.split("=", 1)
-    start_str, end_str = bytes_range.split("-", 1)
-    start = int(start_str) if start_str else 0
-    end = int(end_str) if end_str else file_size - 1
-    end = min(end, file_size - 1)
+    def invalid_range():
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{file_size}", "Accept-Ranges": "bytes"})
+
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+    if not match or file_size == 0:
+        return invalid_range()
+    start_str, end_str = match.groups()
+    if not start_str:
+        if not end_str or int(end_str) <= 0:
+            return invalid_range()
+        start, end = max(0, file_size - int(end_str)), file_size - 1
+    else:
+        start = int(start_str)
+        end = min(int(end_str), file_size - 1) if end_str else file_size - 1
+        if start >= file_size or start > end:
+            return invalid_range()
     chunk_size = (end - start) + 1
 
     def iterfile():

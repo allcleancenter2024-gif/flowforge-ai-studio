@@ -1,0 +1,11 @@
+{
+  "checks": 4,
+  "status": "passed",
+  "coverage": [
+    "unknown scores",
+    "simulation provenance",
+    "legacy record",
+    "text-only insertion"
+  ],
+  "visual_browser_test": false
+}

@@ -1,0 +1,14 @@
+{
+  "01-measurement-engine": {
+    "name": "QC 실제 측정 엔진",
+    "tests": 6,
+    "evidence": "01-measurements.xml",
+    "status": "completed"
+  },
+  "02-correction-pipeline": {
+    "name": "실패 원인별 렌더 보정 및 재측정",
+    "tests": 13,
+    "evidence": "02-corrections.xml",
+    "status": "completed"
+  }
+}

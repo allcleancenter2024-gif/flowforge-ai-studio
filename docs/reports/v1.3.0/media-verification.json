@@ -1,0 +1,56 @@
+[
+  {
+    "resolution": "720p",
+    "dimensions": [
+      1280,
+      720
+    ],
+    "elapsed_seconds": 0.24
+  },
+  {
+    "resolution": "1080p",
+    "dimensions": [
+      1920,
+      1080
+    ],
+    "elapsed_seconds": 0.34
+  },
+  {
+    "resolution": "2K",
+    "dimensions": [
+      2560,
+      1440
+    ],
+    "elapsed_seconds": 0.4
+  },
+  {
+    "resolution": "4K",
+    "dimensions": [
+      3840,
+      2160
+    ],
+    "elapsed_seconds": 0.78
+  },
+  {
+    "scenario": "synthetic 10 minute 720p",
+    "duration_seconds": 600.5,
+    "elapsed_seconds": 14.02,
+    "progress_updates": [
+      1,
+      7,
+      14,
+      22,
+      30,
+      38,
+      47,
+      54,
+      62,
+      68,
+      75,
+      82,
+      89,
+      96,
+      99
+    ]
+  }
+]
