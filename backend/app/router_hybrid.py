@@ -1,7 +1,13 @@
 import os
 import json
+import time
+import logging
 import requests
 from typing import Dict, Any, Optional
+
+logger = logging.getLogger("flowforge.router")
+if not logger.handlers:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 LM_STUDIO_API_BASE = os.getenv("LM_STUDIO_API_BASE", "http://host.docker.internal:12345/v1")
 MODEL_NAME = os.getenv("LM_STUDIO_MODEL", "local-model")
@@ -72,13 +78,27 @@ def _resolve_lm_studio_model() -> str:
     return MODEL_NAME
 
 
+def _log_router_event(provider: str, model: str, latency_ms: float, fallback_used: bool, success: bool, error: Optional[str] = None) -> None:
+    event = {
+        "event": "llm_router_call",
+        "provider": provider,
+        "model": model,
+        "latency_ms": round(latency_ms, 2),
+        "fallback_used": fallback_used,
+        "success": success,
+        "error": error,
+    }
+    logger.info(json.dumps(event, ensure_ascii=False))
+
+
 def call_local_lm(
     prompt: str,
     system_prompt: str = "You are an expert AI video script editor and QC analyzer.",
     temperature: float = 0.7,
     max_tokens: int = 1500,
+    timeout: tuple = (3, 30),
 ) -> str:
-    """Calls local LM Studio instance for text refinement, subtitle correction, or QC failure analysis."""
+    """Calls local LM Studio instance with explicit (connect=3s, read=30s) timeout."""
     url = f"{LM_STUDIO_API_BASE}/chat/completions"
     headers = {"Content-Type": "application/json"}
     model_id = _resolve_lm_studio_model()
@@ -92,13 +112,19 @@ def call_local_lm(
         "max_tokens": max_tokens,
     }
 
+    t0 = time.perf_counter()
     try:
-        response = requests.post(url, json=payload, headers=headers, timeout=90)
+        response = requests.post(url, json=payload, headers=headers, timeout=timeout)
+        elapsed = (time.perf_counter() - t0) * 1000
         if response.status_code == 200:
             data = response.json()
+            _log_router_event("lm_studio", model_id, elapsed, False, True)
             return data["choices"][0]["message"]["content"]
+        _log_router_event("lm_studio", model_id, elapsed, False, False, f"HTTP {response.status_code}")
         return f"[Fallback] LM Studio HTTP {response.status_code} — 로컬 모델 응답을 확인하세요."
     except Exception as e:
+        elapsed = (time.perf_counter() - t0) * 1000
+        _log_router_event("lm_studio", model_id, elapsed, False, False, str(e))
         return f"[Fallback] LM Studio 미연결 ({url}): {str(e)}"
 
 
@@ -143,27 +169,33 @@ def call_hybrid_ai(
     temperature: float = 0.7,
     max_tokens: int = 1500,
 ) -> Dict[str, Any]:
-    """Routes AI requests across Personal Gemini (Free Tier) and local LM Studio."""
+    """Routes AI requests across LM Studio and Personal Gemini with automatic fallback & structured JSON logging."""
+    t0 = time.perf_counter()
     if provider == "gemini":
         text = call_personal_gemini(prompt, system_prompt, temperature, max_tokens)
         used = "gemini" if not text.startswith("[Fallback]") else "fallback"
-        return {"provider": used, "text": text}
+        _log_router_event(used, _load_gemini_config()["model"], (time.perf_counter() - t0) * 1000, False, used == "gemini")
+        return {"provider": used, "fallback_used": False, "text": text}
 
     if provider == "lm_studio":
         text = call_local_lm(prompt, system_prompt, temperature, max_tokens)
         used = "lm_studio" if not text.startswith("[Fallback]") else "fallback"
-        return {"provider": used, "text": text}
+        return {"provider": used, "fallback_used": False, "text": text}
 
-    # auto: prefer personal Gemini if configured, else local LM Studio, with cross-fallback
-    if _load_gemini_config()["api_key"]:
-        text = call_personal_gemini(prompt, system_prompt, temperature, max_tokens)
-        if not text.startswith("[Fallback]"):
-            return {"provider": "gemini", "text": text}
-
+    # auto: try LM Studio first (connect=3s, read=30s); on failure/5xx immediately fallback to Gemini
     lm_text = call_local_lm(prompt, system_prompt, temperature, max_tokens)
     if not lm_text.startswith("[Fallback]"):
-        return {"provider": "lm_studio", "text": lm_text}
-    return {"provider": "fallback", "text": lm_text}
+        return {"provider": "lm_studio", "fallback_used": False, "text": lm_text}
+
+    gem_t0 = time.perf_counter()
+    gem_text = call_personal_gemini(prompt, system_prompt, temperature, max_tokens)
+    gem_ms = (time.perf_counter() - gem_t0) * 1000
+    if not gem_text.startswith("[Fallback]"):
+        _log_router_event("gemini", _load_gemini_config()["model"], gem_ms, True, True)
+        return {"provider": "gemini", "fallback_used": True, "text": gem_text}
+
+    _log_router_event("fallback", "none", (time.perf_counter() - t0) * 1000, True, False, gem_text)
+    return {"provider": "fallback", "fallback_used": True, "text": lm_text}
 
 
 def export_external_prompt(task_type: str, content: str, target_tool: str = "Gemini Pro") -> Dict[str, Any]:

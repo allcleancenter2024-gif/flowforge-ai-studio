@@ -1,6 +1,7 @@
 import os
 import json
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
@@ -24,11 +25,21 @@ from .worker_media import (
 )
 from .worker_qc import run_qc_check
 from .report_generator import generate_reports
+from .db import init_db, create_job, update_job, list_jobs, get_job
+
+
+@asynccontextmanager
+async def lifespan(app_instance: FastAPI):
+    _ensure_dirs()
+    init_db()
+    yield
+
 
 app = FastAPI(
     title="FlowForge AI Studio API",
     description="Independent Zero-Paid-API Automated Video Production Pipeline",
     version="1.2.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -125,6 +136,14 @@ class AudioSettingsUpdate(BaseModel):
     bgm_volume: float = 0.35
 
 
+class JobCreateRequest(BaseModel):
+    id: Optional[str] = None
+    filename: str
+    status: str = "pending"
+    progress: int = 0
+    llm_provider: str = "auto"
+
+
 def _project_path(project_id: str, filename: str) -> str:
     proj_dir = os.path.join(PROJECTS_DIR, project_id)
     os.makedirs(proj_dir, exist_ok=True)
@@ -186,6 +205,32 @@ def generate_with_ai(payload: AIGenerateRequest):
     return call_hybrid_ai(payload.content, system_prompt=sys_prompt, provider=payload.provider)
 
 
+@app.get("/api/jobs")
+def api_list_jobs(limit: int = 50):
+    return {"jobs": list_jobs(limit=limit)}
+
+
+@app.post("/api/jobs")
+def api_create_job(payload: JobCreateRequest):
+    job_id = payload.id or f"job_{os.urandom(4).hex()}"
+    job = create_job(
+        job_id=job_id,
+        filename=payload.filename,
+        status=payload.status,
+        progress=payload.progress,
+        llm_provider=payload.llm_provider,
+    )
+    return {"message": "Job created", "job": job}
+
+
+@app.get("/api/jobs/{job_id}")
+def api_get_job(job_id: str):
+    job = get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
+
+
 @app.get("/api/projects")
 def list_projects():
     _ensure_dirs()
@@ -229,6 +274,7 @@ def create_project(project: ProjectCreate):
     with open(_project_path(project_id, "overlays.json"), "w", encoding="utf-8") as f:
         json.dump(overlay, f, ensure_ascii=False, indent=2)
 
+    create_job(job_id=project_id, filename=f"{project_id}.mp4", status="initialized", progress=10, llm_provider="auto")
     return {"message": "Project created successfully", "project_id": project_id, "meta": meta}
 
 
@@ -399,22 +445,12 @@ def update_audio_settings(id: str, payload: AudioSettingsUpdate):
     return {"message": "BGM 오디오 덕킹 설정이 저장되었습니다.", "audio_settings": payload.model_dump()}
 
 
-@app.post("/api/projects/{id}/render")
-def render_project(id: str, resolution: Optional[str] = None):
-    _ensure_dirs()
-    meta_file = os.path.join(PROJECTS_DIR, id, "meta.json")
-    target_res = resolution or "1080p"
-    if os.path.exists(meta_file):
-        with open(meta_file, "r", encoding="utf-8") as f:
-            meta = json.load(f)
-            if not resolution:
-                target_res = meta.get("target_resolution", "1080p")
-    if target_res not in RESOLUTION_MAP:
-        raise HTTPException(status_code=400, detail="Invalid resolution preset.")
+def _execute_render_task(id: str, target_res: str) -> Dict[str, Any]:
     subs = get_subtitles(id).get("subtitles", [])
     overlay = get_overlays(id)
     audio_cfg = get_audio_settings(id)
     src_video = _find_source_video(id)
+    create_job(job_id=id, filename=f"{id}.mp4", status="processing", progress=10, llm_provider="auto")
     res = render_project_video(
         id,
         subs,
@@ -426,11 +462,37 @@ def render_project(id: str, resolution: Optional[str] = None):
         ducking_threshold=audio_cfg.get("ducking_threshold", 0.03),
         ducking_ratio=audio_cfg.get("ducking_ratio", 6.0),
         bgm_volume=audio_cfg.get("bgm_volume", 0.35),
+        job_id=id,
     )
     if not res["success"]:
-        raise HTTPException(status_code=500, detail=f"FFmpeg render failed: {res['stderr']}")
+        update_job(id, status="failed", progress=100, error_message=res["stderr"])
+        return {"success": False, "render": res}
     qc = run_qc_check(id, video_path=res["output_video"])
-    return {"message": "최종 영상 렌더링 및 QC 완료", "render": res, "qc": qc}
+    final_status = "completed" if qc.get("overall_status") == "PASS" else "qc_failed"
+    update_job(id, status=final_status, progress=100, error_message=None if final_status == "completed" else "QC score below 70")
+    return {"success": True, "render": res, "qc": qc}
+
+
+@app.post("/api/projects/{id}/render")
+def render_project(id: str, background_tasks: BackgroundTasks, resolution: Optional[str] = None, async_mode: bool = False):
+    _ensure_dirs()
+    meta_file = os.path.join(PROJECTS_DIR, id, "meta.json")
+    target_res = resolution or "1080p"
+    if os.path.exists(meta_file):
+        with open(meta_file, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+            if not resolution:
+                target_res = meta.get("target_resolution", "1080p")
+    if target_res not in RESOLUTION_MAP:
+        raise HTTPException(status_code=400, detail="Invalid resolution preset.")
+    if async_mode:
+        create_job(job_id=id, filename=f"{id}.mp4", status="queued", progress=0, llm_provider="auto")
+        background_tasks.add_task(_execute_render_task, id, target_res)
+        return {"message": "비동기 렌더링 큐에 등록되었습니다.", "job_id": id, "status": "queued"}
+    outcome = _execute_render_task(id, target_res)
+    if not outcome["success"]:
+        raise HTTPException(status_code=500, detail=f"FFmpeg render failed: {outcome['render']['stderr']}")
+    return {"message": "최종 영상 렌더링 및 QC 완료", "render": outcome["render"], "qc": outcome["qc"]}
 
 
 @app.post("/api/projects/{id}/upscale")

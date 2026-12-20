@@ -1,8 +1,9 @@
 import os
 import re
+import time
 import subprocess
 import json
-from typing import List, Tuple, Dict, Any, Optional
+from typing import List, Tuple, Dict, Any, Optional, Callable
 
 WATCH_FLOW = os.getenv("WATCH_FLOW_DIR", "/app/assets/watch/flow")
 WATCH_MUSIC = os.getenv("WATCH_MUSIC_DIR", "/app/assets/watch/music")
@@ -227,6 +228,62 @@ def transcribe_video_to_subtitles(
         return {"success": False, "subtitles": [], "error": str(e)}
 
 
+def run_ffmpeg_with_progress(
+    cmd: List[str],
+    total_duration: float,
+    job_id: Optional[str] = None,
+    max_retries: int = 3,
+    on_progress: Optional[Callable[[int], None]] = None,
+) -> subprocess.CompletedProcess:
+    """Runs FFmpeg with -progress pipe:1 parsing (0-100%) and exponential backoff retries (1s, 2s, 4s)."""
+    # Insert global progress flags right after ["ffmpeg", "-y"]
+    progress_cmd = cmd[:2] + ["-progress", "pipe:1", "-nostats"] + cmd[2:]
+    total_us = max(1.0, total_duration * 1_000_000.0)
+    last_stderr = ""
+
+    for attempt in range(max_retries):
+        proc = subprocess.Popen(
+            progress_cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        last_update = 0.0
+        if proc.stdout:
+            for line in proc.stdout:
+                line = line.strip()
+                if line.startswith("out_time_us="):
+                    try:
+                        us = float(line.split("=", 1)[1])
+                        pct = min(99, max(1, int((us / total_us) * 100)))
+                        now = time.monotonic()
+                        if now - last_update >= 1.0:
+                            last_update = now
+                            if on_progress:
+                                on_progress(pct)
+                            elif job_id:
+                                from .db import update_job
+                                update_job(job_id, status="processing", progress=pct)
+                    except ValueError:
+                        pass
+        stderr_out = proc.stderr.read() if proc.stderr else ""
+        rc = proc.wait()
+        if rc == 0:
+            if on_progress:
+                on_progress(99)
+            elif job_id:
+                from .db import update_job
+                update_job(job_id, status="processing", progress=99)
+            return subprocess.CompletedProcess(progress_cmd, 0, stdout="", stderr=stderr_out)
+
+        last_stderr = stderr_out
+        if attempt < max_retries - 1:
+            time.sleep(2 ** attempt)  # 1s, 2s exponential backoff
+
+    return subprocess.CompletedProcess(progress_cmd, 1, stdout="", stderr=last_stderr)
+
+
 def render_project_video(
     project_id: str,
     subtitles: List[Dict[str, Any]],
@@ -238,6 +295,7 @@ def render_project_video(
     ducking_threshold: float = 0.03,
     ducking_ratio: float = 6.0,
     bgm_volume: float = 0.35,
+    job_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Renders final MP4 video with uploaded/watch-folder clip, BGM sidechaincompress ducking, subtitles, and upscale."""
     out_dir = output_dir or OUTPUT_VIDEOS
@@ -303,10 +361,10 @@ def render_project_video(
         "-c:a", "aac", "-shortest",
         output_video,
     ]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = run_ffmpeg_with_progress(cmd, total_duration=duration, job_id=job_id or project_id)
     if proc.returncode != 0 and subtitles:
         cmd_fallback = [c if c != vf else f"scale=w={w}:h={h}:flags=lanczos" for c in cmd]
-        proc = subprocess.run(cmd_fallback, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        proc = run_ffmpeg_with_progress(cmd_fallback, total_duration=duration, job_id=job_id or project_id)
 
     return {
         "project_id": project_id,
