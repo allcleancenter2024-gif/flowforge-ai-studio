@@ -28,7 +28,7 @@ from .report_generator import generate_reports
 app = FastAPI(
     title="FlowForge AI Studio API",
     description="Independent Zero-Paid-API Automated Video Production Pipeline",
-    version="1.0.0",
+    version="1.2.0",
 )
 
 app.add_middleware(
@@ -154,7 +154,7 @@ def health_check():
         "lm_studio_detail": lm,
         "gemini": gem["status"],
         "gemini_detail": gem,
-        "version": "1.0.0",
+        "version": "1.2.0",
     }
 
 
