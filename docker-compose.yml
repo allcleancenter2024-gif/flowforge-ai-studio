@@ -11,6 +11,10 @@ services:
       - .env
     environment:
       - PORT=8000
+      - DATA_DIR=/app/data
+      - DATABASE_URL=sqlite:////app/data/flowforge.db
+      - DATA_INPUT_DIR=/app/data/input
+      - DATA_OUTPUT_DIR=/app/data/output
       - WATCH_FLOW_DIR=/app/assets/watch/flow
       - WATCH_MUSIC_DIR=/app/assets/watch/music
       - FONTS_DIR=/app/assets/fonts
@@ -19,11 +23,18 @@ services:
       - QC_THRESHOLD=70
       - MAX_RETRY_COUNT=3
     volumes:
+      - ./data:/app/data
       - ./assets:/app/assets
       - ./outputs:/app/outputs
       - ./backend/app:/app/app
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   worker:
@@ -35,17 +46,31 @@ services:
     env_file:
       - .env
     environment:
+      - DATA_DIR=/app/data
+      - DATABASE_URL=sqlite:////app/data/flowforge.db
+      - DATA_INPUT_DIR=/app/data/input
+      - DATA_OUTPUT_DIR=/app/data/output
       - WATCH_FLOW_DIR=/app/assets/watch/flow
       - WATCH_MUSIC_DIR=/app/assets/watch/music
       - FONTS_DIR=/app/assets/fonts
       - OUTPUT_VIDEOS_DIR=/app/outputs/videos
       - OUTPUT_REPORTS_DIR=/app/outputs/reports
     volumes:
+      - ./data:/app/data
       - ./assets:/app/assets
       - ./outputs:/app/outputs
       - ./backend/app:/app/app
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os; assert os.path.isdir('/app/data') and os.path.isdir('/app/outputs')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     command: python -m app.worker_media
 
   ui:
@@ -58,4 +83,11 @@ services:
       - ./frontend:/usr/share/nginx/html:ro
       - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

@@ -38,3 +38,10 @@ Thumbs.db
 outputs/projects/
 outputs/gemini_config.json
 desktop.ini
+
+# Persistent SQLite DB & data volumes
+data/*.db
+data/input/*
+!data/input/.gitkeep
+data/output/*
+!data/output/.gitkeep
