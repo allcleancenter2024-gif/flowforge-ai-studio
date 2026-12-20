@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>FlowForge AI Studio — 품질 측정(QC) 대시보드</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root { --bg: #0b1120; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 1.25rem; }
+        .container { max-width: 1080px; margin: 0 auto; }
+        header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+        h1 { color: var(--accent); margin: 0; font-size: 1.45rem; }
+        nav { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+        nav a { color: var(--muted); text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 8px; font-weight: 600; font-size: 0.92rem; background: var(--card); border: 1px solid var(--border); }
+        nav a.active, nav a:hover { color: #fff; border-color: var(--accent); }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 1.25rem; background: var(--card); padding: 1rem; border-radius: 12px; border: 1px solid var(--border); }
+        select, button { padding: 0.6rem 1rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-weight: 600; }
+        button { background: #0284c7; border: none; cursor: pointer; }
+        button:hover { background: #0369a1; }
+        button.secondary { background: #334155; }
+        button.danger { background: #dc2626; }
+        .summary { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+        .badge { padding: 0.45rem 1.1rem; border-radius: 9999px; font-weight: 800; font-size: 1rem; }
+        .pass { background: #16a34a; color: #fff; }
+        .fail { background: #dc2626; color: #fff; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+        .metric-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; }
+        .metric-head { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--muted); }
+        .metric-val { font-size: 1.8rem; font-weight: 800; margin: 0.4rem 0; }
+        .bar-bg { height: 8px; background: #0f172a; border-radius: 9999px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 9999px; }
+        .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.25rem; }
+        .panel h2 { margin: 0 0 0.75rem 0; font-size: 1.05rem; color: var(--accent); }
+        .guide { background: #0f172a; padding: 1rem; border-radius: 10px; border-left: 4px solid var(--accent); white-space: pre-wrap; line-height: 1.55; font-size: 0.92rem; }
+        @media (max-width: 640px) { body { padding: 0.75rem; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>QC 품질 측정 & 자동 재생성</h1>
+        <nav>
+            <a href="index.html">통합 제어판</a>
+            <a href="qc.html" class="active">QC 리포트</a>
+            <a href="review.html">최종 검수 플레이어</a>
+        </nav>
+    </header>
+
+    <div class="toolbar">
+        <select id="projSelect" style="flex:1;min-width:180px;"></select>
+        <button onclick="loadQC()">결과 조회</button>
+        <button class="secondary" onclick="runQC(false)">재측정 실행</button>
+        <button class="danger" onclick="runQC(true)">실패 시뮬레이션 (70점 미만)</button>
+        <button class="secondary" onclick="downloadReport('md')">Markdown (.md) 다운로드</button>
+        <button class="secondary" onclick="downloadReport('html')">HTML 대시보드 (.html) 다운로드</button>
+    </div>
+
+    <div class="summary">
+        <div>
+            <div style="font-size:0.9rem;color:var(--muted);">통과 기준: 모든 6개 항목 <strong>70점 이상</strong> (미달 시 자동 재생성 트리거)</div>
+            <div id="summaryMeta" style="margin-top:0.35rem;font-size:1.05rem;font-weight:700;">프로젝트를 선택하세요</div>
+        </div>
+        <div id="statusBadge" class="badge pass">-</div>
+    </div>
+
+    <div id="metricsGrid" class="grid"></div>
+
+    <div class="panel">
+        <h2>원인 분석</h2>
+        <ul id="causesList" style="margin:0;padding-left:1.25rem;line-height:1.6;"></ul>
+    </div>
+
+    <div class="panel">
+        <h2>LM Studio 해결 방법 및 재생성 가이드</h2>
+        <div id="remediationGuide" class="guide">QC 측정 결과가 여기에 표시됩니다.</div>
+    </div>
+</div>
+
+<script>
+const API_BASE = ['3000', '3100', '80', ''].includes(window.location.port) ? '' : `http://${window.location.hostname}:8100`;
+const LABELS = {
+    resolution_sharpness: '해상도 / 선명도',
+    frame_stability: '프레임 안정성',
+    audio_loudness: '오디오 라우드니스',
+    silence_residue: '무음 잔존율',
+    subtitle_sync: '자막 싱크 정확도',
+    font_readability: '폰트 / 오버레이 가독성'
+};
+
+async function init() {
+    const params = new URLSearchParams(window.location.search);
+    const initialProj = params.get('project') || localStorage.getItem('flowforge_project_id') || 'sample_project';
+    const res = await fetch(`${API_BASE}/api/projects`).then(r => r.json()).catch(() => ({ projects: [] }));
+    const sel = document.getElementById('projSelect');
+    const ids = new Set((res.projects || []).map(p => p.id));
+    ids.add(initialProj);
+    ids.forEach(id => {
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = id;
+        if (id === initialProj) opt.selected = true;
+        sel.appendChild(opt);
+    });
+    loadQC();
+}
+
+async function loadQC() {
+    const id = document.getElementById('projSelect').value;
+    const data = await fetch(`${API_BASE}/api/qc/${encodeURIComponent(id)}`).then(r => r.json());
+    renderQC(data);
+}
+
+async function runQC(simulateFail) {
+    const id = document.getElementById('projSelect').value;
+    const body = simulateFail ? {
+        override_metrics: {
+            resolution_sharpness: 62,
+            frame_stability: 88,
+            audio_loudness: 65,
+            silence_residue: 91,
+            subtitle_sync: 68,
+            font_readability: 89
+        },
+        retry_count: 1
+    } : {};
+    const data = await fetch(`${API_BASE}/api/qc/${encodeURIComponent(id)}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    }).then(r => r.json());
+    renderQC(data);
+}
+
+function renderQC(data) {
+    const badge = document.getElementById('statusBadge');
+    const isPass = data.overall_status === 'PASS';
+    badge.textContent = `${data.overall_status} · ${data.score}점`;
+    badge.className = 'badge ' + (isPass ? 'pass' : 'fail');
+    document.getElementById('summaryMeta').textContent =
+        `프로젝트: ${data.project_id} · 재생성 트리거: ${data.retry_triggered ? '예 (자동 재시도 큐 등록)' : '아니오'}`;
+
+    const grid = document.getElementById('metricsGrid');
+    grid.innerHTML = '';
+    Object.entries(data.metrics || {}).forEach(([k, v]) => {
+        const ok = v >= (data.threshold || 70);
+        const card = document.createElement('div');
+        card.className = 'metric-card';
+        card.innerHTML = `
+            <div class="metric-head"><span>${LABELS[k] || k}</span><strong style="color:${ok ? '#4ade80' : '#f87171'}">${ok ? 'PASS' : 'FAIL'}</strong></div>
+            <div class="metric-val">${v}<small style="font-size:0.9rem;color:var(--muted)">/100</small></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${v}%;background:${ok ? '#22c55e' : '#ef4444'}"></div></div>
+        `;
+        grid.appendChild(card);
+    });
+
+    const causes = document.getElementById('causesList');
+    causes.innerHTML = (data.root_causes && data.root_causes.length)
+        ? data.root_causes.map(c => `<li>${c}</li>`).join('')
+        : '<li>모든 항목이 70점 이상을 통과했습니다.</li>';
+
+    document.getElementById('remediationGuide').textContent = data.remediation_guide || '특이사항 없음';
+}
+
+function downloadReport(fmt) {
+    const id = document.getElementById('projSelect').value;
+    window.open(`${API_BASE}/api/qc/${encodeURIComponent(id)}/report/${fmt}`, '_blank');
+}
+
+init();
+</script>
+</body>
+</html>

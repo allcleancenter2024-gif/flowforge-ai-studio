@@ -1,0 +1,463 @@
+import os
+import json
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from pydantic import BaseModel
+from typing import List, Optional, Dict, Any
+
+from .router_hybrid import (
+    check_lm_studio_health,
+    check_gemini_status,
+    save_gemini_config,
+    call_hybrid_ai,
+    export_external_prompt,
+    parse_external_import,
+)
+from .worker_media import (
+    RESOLUTION_MAP,
+    sync_subtitles_to_segments,
+    scan_watch_folders,
+    export_davinci_fcpxml,
+    render_project_video,
+)
+from .worker_qc import run_qc_check
+from .report_generator import generate_reports
+
+app = FastAPI(
+    title="FlowForge AI Studio API",
+    description="Independent Zero-Paid-API Automated Video Production Pipeline",
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+FONTS_DIR = os.getenv("FONTS_DIR", "/app/assets/fonts")
+OUTPUT_VIDEOS_DIR = os.getenv("OUTPUT_VIDEOS_DIR", "/app/outputs/videos")
+OUTPUT_REPORTS_DIR = os.getenv("OUTPUT_REPORTS_DIR", "/app/outputs/reports")
+PROJECTS_DIR = os.getenv("PROJECTS_DIR", os.path.join(os.path.dirname(OUTPUT_VIDEOS_DIR), "projects"))
+
+
+def _ensure_dirs():
+    for d in (FONTS_DIR, OUTPUT_VIDEOS_DIR, OUTPUT_REPORTS_DIR, PROJECTS_DIR):
+        os.makedirs(d, exist_ok=True)
+
+
+_ensure_dirs()
+
+
+class ProjectCreate(BaseModel):
+    title: str
+    script: str
+    target_resolution: str = "1080p"
+
+
+class SubtitleUpdate(BaseModel):
+    subtitles: List[Dict[str, Any]]
+
+
+class VoiceProfile(BaseModel):
+    character_id: str
+    name: Optional[str] = None
+    voice_tone: str = "neutral"
+    speed: float = 1.0
+    pitch: float = 0.0
+    engine: str = "local-tts"
+
+
+class VoicesUpdate(BaseModel):
+    voices: List[VoiceProfile]
+
+
+class OverlayUpdate(BaseModel):
+    title_text: Optional[str] = None
+    caption_text: Optional[str] = None
+    position: str = "bottom"
+    font_name: Optional[str] = None
+    font_size: int = 36
+    color: str = "#FFFFFF"
+    start_time: float = 0.0
+    end_time: float = 5.0
+
+
+class SyncRequest(BaseModel):
+    offset_seconds: float = 0.0
+    kept_segments: Optional[List[List[float]]] = None
+
+
+class HybridExportRequest(BaseModel):
+    task_type: str = "script_polish"
+    content: str
+    target_tool: str = "Gemini Pro"
+
+
+class HybridImportRequest(BaseModel):
+    raw_text: str
+
+
+class QCRunRequest(BaseModel):
+    override_metrics: Optional[Dict[str, int]] = None
+    retry_count: int = 0
+
+
+class GeminiConfigRequest(BaseModel):
+    api_key: str
+    model: str = "gemini-2.5-flash"
+
+
+class AIGenerateRequest(BaseModel):
+    task_type: str = "script_polish"
+    content: str
+    provider: str = "auto"  # auto | gemini | lm_studio
+
+
+def _project_path(project_id: str, filename: str) -> str:
+    proj_dir = os.path.join(PROJECTS_DIR, project_id)
+    os.makedirs(proj_dir, exist_ok=True)
+    return os.path.join(proj_dir, filename)
+
+
+def _auto_subtitles_from_script(script: str) -> List[Dict[str, Any]]:
+    lines = [ln.strip() for ln in script.splitlines() if ln.strip()]
+    if not lines:
+        lines = ["환영합니다! FlowForge AI Studio입니다."]
+    subs = []
+    t = 0.0
+    for idx, line in enumerate(lines, 1):
+        dur = max(2.0, round(len(line) * 0.14, 1))
+        subs.append({"id": idx, "start": round(t, 2), "end": round(t + dur, 2), "text": line, "speaker": "narrator"})
+        t += dur + 0.2
+    return subs
+
+
+@app.get("/health")
+def health_check():
+    lm = check_lm_studio_health()
+    gem = check_gemini_status()
+    return {
+        "status": "healthy",
+        "lm_studio": lm["status"],
+        "lm_studio_detail": lm,
+        "gemini": gem["status"],
+        "gemini_detail": gem,
+        "version": "1.0.0",
+    }
+
+
+@app.get("/api/ai/status")
+def get_ai_status():
+    return {
+        "lm_studio": check_lm_studio_health(),
+        "gemini": check_gemini_status(),
+    }
+
+
+@app.post("/api/ai/gemini/config")
+def configure_gemini(payload: GeminiConfigRequest):
+    if not payload.api_key.strip():
+        raise HTTPException(status_code=400, detail="API key cannot be empty.")
+    res = save_gemini_config(payload.api_key, payload.model)
+    return {"message": "개인 Gemini 계정(무료 AI Studio) 설정이 저장되었습니다.", **res}
+
+
+@app.post("/api/ai/generate")
+def generate_with_ai(payload: AIGenerateRequest):
+    prompts = {
+        "script_polish": "다음 영상 대본을 숏폼/롱폼 영상 호흡에 맞게 다듬고, 한 줄씩 자막으로 바로 쓸 수 있도록 정리하세요.",
+        "storyboard": "다음 주제를 Google Flow 영상 생성용 영문 프롬프트 5개 씬과 Flow Music BGM 무드 키워드로 작성하세요.",
+        "voice_casting": "대본의 등장인물별 성격·연령대·음성 톤(speed, pitch)을 JSON으로 추천하세요.",
+        "title_caption": "영상 내용에 맞는 클릭률 높은 오프닝 제목과 하단 핵심 캡션 3가지를 추천하세요.",
+    }
+    sys_prompt = prompts.get(payload.task_type, "당신은 AI 영상 제작 스튜디오의 전문 디렉터입니다.")
+    return call_hybrid_ai(payload.content, system_prompt=sys_prompt, provider=payload.provider)
+
+
+@app.get("/api/projects")
+def list_projects():
+    _ensure_dirs()
+    items = []
+    if os.path.exists(PROJECTS_DIR):
+        for name in sorted(os.listdir(PROJECTS_DIR)):
+            meta_file = os.path.join(PROJECTS_DIR, name, "meta.json")
+            if os.path.exists(meta_file):
+                with open(meta_file, "r", encoding="utf-8") as f:
+                    items.append(json.load(f))
+    return {"projects": items}
+
+
+@app.post("/api/projects")
+def create_project(project: ProjectCreate):
+    _ensure_dirs()
+    if project.target_resolution not in RESOLUTION_MAP:
+        raise HTTPException(status_code=400, detail="Unsupported resolution. Use 720p, 1080p, 2K, or 4K.")
+    project_id = f"proj_{os.urandom(4).hex()}"
+    meta = {
+        "id": project_id,
+        "title": project.title,
+        "script": project.script,
+        "target_resolution": project.target_resolution,
+        "status": "initialized",
+        "score": 0,
+    }
+    with open(_project_path(project_id, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+
+    # Initialize default subtitles, voices, and overlays
+    subs = _auto_subtitles_from_script(project.script)
+    with open(_project_path(project_id, "subtitles.json"), "w", encoding="utf-8") as f:
+        json.dump({"project_id": project_id, "subtitles": subs}, f, ensure_ascii=False, indent=2)
+
+    voices = [{"character_id": "narrator", "name": "기본 내레이터", "voice_tone": "calm", "speed": 1.0, "pitch": 0.0, "engine": "local-tts"}]
+    with open(_project_path(project_id, "voices.json"), "w", encoding="utf-8") as f:
+        json.dump({"project_id": project_id, "voices": voices}, f, ensure_ascii=False, indent=2)
+
+    overlay = {"title_text": project.title, "caption_text": "FlowForge AI Studio", "position": "bottom", "font_name": None, "font_size": 36, "color": "#FFFFFF", "start_time": 0.0, "end_time": 5.0}
+    with open(_project_path(project_id, "overlays.json"), "w", encoding="utf-8") as f:
+        json.dump(overlay, f, ensure_ascii=False, indent=2)
+
+    return {"message": "Project created successfully", "project_id": project_id, "meta": meta}
+
+
+@app.get("/api/projects/{id}")
+def get_project(id: str):
+    meta_file = os.path.join(PROJECTS_DIR, id, "meta.json")
+    if not os.path.exists(meta_file):
+        raise HTTPException(status_code=404, detail="Project not found")
+    with open(meta_file, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.get("/api/projects/{id}/subtitles")
+def get_subtitles(id: str):
+    sub_path = _project_path(id, "subtitles.json")
+    if not os.path.exists(sub_path):
+        return {"project_id": id, "subtitles": [{"id": 1, "start": 0.0, "end": 3.0, "text": "환영합니다! FlowForge AI Studio입니다.", "speaker": "narrator"}]}
+    with open(sub_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.put("/api/projects/{id}/subtitles")
+def update_subtitles(id: str, payload: SubtitleUpdate):
+    sub_path = _project_path(id, "subtitles.json")
+    with open(sub_path, "w", encoding="utf-8") as f:
+        json.dump({"project_id": id, "subtitles": payload.subtitles}, f, ensure_ascii=False, indent=2)
+    return {"message": "Subtitles updated successfully", "count": len(payload.subtitles)}
+
+
+@app.get("/api/projects/{id}/voices")
+def get_voices(id: str):
+    v_path = _project_path(id, "voices.json")
+    if not os.path.exists(v_path):
+        return {"project_id": id, "voices": [{"character_id": "narrator", "name": "기본 내레이터", "voice_tone": "calm", "speed": 1.0, "pitch": 0.0, "engine": "local-tts"}]}
+    with open(v_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.put("/api/projects/{id}/voices")
+def update_voices(id: str, payload: VoicesUpdate):
+    v_path = _project_path(id, "voices.json")
+    data = {"project_id": id, "voices": [v.model_dump() for v in payload.voices]}
+    with open(v_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    return {"message": "Voice profiles updated successfully", "voices": data["voices"]}
+
+
+@app.get("/api/projects/{id}/overlays")
+def get_overlays(id: str):
+    o_path = _project_path(id, "overlays.json")
+    if not os.path.exists(o_path):
+        return {"title_text": "", "caption_text": "", "position": "bottom", "font_name": None, "font_size": 36, "color": "#FFFFFF", "start_time": 0.0, "end_time": 5.0}
+    with open(o_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.put("/api/projects/{id}/overlays")
+def update_overlays(id: str, payload: OverlayUpdate):
+    o_path = _project_path(id, "overlays.json")
+    with open(o_path, "w", encoding="utf-8") as f:
+        json.dump(payload.model_dump(), f, ensure_ascii=False, indent=2)
+    return {"message": "Overlays updated successfully", "overlay": payload.model_dump()}
+
+
+@app.get("/api/fonts")
+def list_fonts():
+    _ensure_dirs()
+    fonts = sorted(f for f in os.listdir(FONTS_DIR) if f.lower().endswith((".ttf", ".otf")))
+    return {"fonts": fonts}
+
+
+@app.post("/api/fonts")
+async def upload_font(file: UploadFile = File(...)):
+    _ensure_dirs()
+    if not file.filename or not file.filename.lower().endswith((".ttf", ".otf")):
+        raise HTTPException(status_code=400, detail="Only .ttf and .otf font files are allowed.")
+
+    safe_name = os.path.basename(file.filename)
+    file_path = os.path.join(FONTS_DIR, safe_name)
+    content = await file.read()
+    with open(file_path, "wb") as out_file:
+        out_file.write(content)
+
+    os.system("fc-cache -fv > /dev/null 2>&1 || fc-cache -fv")
+    return {"message": f"Font {safe_name} uploaded and registered successfully.", "font": safe_name}
+
+
+@app.post("/api/projects/{id}/sync")
+def sync_project_subtitles(id: str, payload: SyncRequest):
+    sub_data = get_subtitles(id)
+    subs = sub_data.get("subtitles", [])
+    kept = [tuple(seg) for seg in payload.kept_segments] if payload.kept_segments else None
+    synced = sync_subtitles_to_segments(subs, kept_segments=kept, offset_seconds=payload.offset_seconds)
+    sub_path = _project_path(id, "subtitles.json")
+    with open(sub_path, "w", encoding="utf-8") as f:
+        json.dump({"project_id": id, "subtitles": synced}, f, ensure_ascii=False, indent=2)
+    return {"message": "Subtitles synchronized successfully", "subtitles": synced}
+
+
+@app.post("/api/projects/{id}/render")
+def render_project(id: str, resolution: Optional[str] = None):
+    _ensure_dirs()
+    meta_file = os.path.join(PROJECTS_DIR, id, "meta.json")
+    target_res = resolution or "1080p"
+    if os.path.exists(meta_file):
+        with open(meta_file, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+            if not resolution:
+                target_res = meta.get("target_resolution", "1080p")
+    if target_res not in RESOLUTION_MAP:
+        raise HTTPException(status_code=400, detail="Invalid resolution preset.")
+    subs = get_subtitles(id).get("subtitles", [])
+    overlay = get_overlays(id)
+    res = render_project_video(id, subs, overlay=overlay, resolution=target_res, output_dir=OUTPUT_VIDEOS_DIR)
+    if not res["success"]:
+        raise HTTPException(status_code=500, detail=f"FFmpeg render failed: {res['stderr']}")
+    qc = run_qc_check(id, video_path=res["output_video"])
+    return {"message": "최종 영상 렌더링 및 QC 완료", "render": res, "qc": qc}
+
+
+@app.post("/api/projects/{id}/upscale")
+def upscale_project(id: str, resolution: str = "1080p"):
+    if resolution not in RESOLUTION_MAP:
+        raise HTTPException(status_code=400, detail="Invalid resolution preset. Use 720p, 1080p, 2K, or 4K.")
+    w, h = RESOLUTION_MAP[resolution]
+    return {"message": f"Upscale queued for project {id} to {resolution}", "resolution": resolution, "dimensions": {"width": w, "height": h}}
+
+
+@app.get("/api/watch")
+def get_watch_assets():
+    return scan_watch_folders()
+
+
+@app.post("/api/hybrid/export")
+def hybrid_export(payload: HybridExportRequest):
+    return export_external_prompt(payload.task_type, payload.content, payload.target_tool)
+
+
+@app.post("/api/hybrid/import")
+def hybrid_import(payload: HybridImportRequest):
+    return parse_external_import(payload.raw_text)
+
+
+@app.get("/api/projects/{id}/export/resolve")
+def export_resolve_timeline(id: str):
+    meta_file = os.path.join(PROJECTS_DIR, id, "meta.json")
+    title = id
+    resolution = "1080p"
+    if os.path.exists(meta_file):
+        with open(meta_file, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+            title = meta.get("title", id)
+            resolution = meta.get("target_resolution", "1080p")
+    subs = get_subtitles(id).get("subtitles", [])
+    xml_data = export_davinci_fcpxml(id, title, subs, resolution)
+    return Response(
+        content=xml_data,
+        media_type="application/xml",
+        headers={"Content-Disposition": f'attachment; filename="{id}_resolve.fcpxml"'},
+    )
+
+
+@app.post("/api/qc/{id}/run")
+def run_project_qc(id: str, payload: Optional[QCRunRequest] = None):
+    video_path = os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4")
+    override = payload.override_metrics if payload else None
+    retry_count = payload.retry_count if payload else 0
+    return run_qc_check(id, video_path=video_path, override_metrics=override, retry_count=retry_count)
+
+
+@app.get("/api/qc/{id}")
+def get_qc_results(id: str):
+    qc_path = os.path.join(OUTPUT_REPORTS_DIR, f"{id}_qc.json")
+    if not os.path.exists(qc_path):
+        return run_qc_check(id, video_path=os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4"))
+    with open(qc_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.get("/api/qc/{id}/report/{fmt}")
+def download_qc_report(id: str, fmt: str):
+    if fmt not in ("md", "html"):
+        raise HTTPException(status_code=400, detail="Unsupported format. Use md or html.")
+    paths = generate_reports(id)
+    if fmt == "md":
+        return FileResponse(paths["md_path"], media_type="text/markdown", filename=f"qc_report_{id}.md")
+    return FileResponse(paths["html_path"], media_type="text/html", filename=f"qc_report_{id}.html")
+
+
+@app.get("/api/review/{id}/meta")
+def review_video_meta(id: str):
+    video_path = os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4")
+    exists = os.path.exists(video_path)
+    meta_file = os.path.join(PROJECTS_DIR, id, "meta.json")
+    resolution = "1080p"
+    title = id
+    if os.path.exists(meta_file):
+        with open(meta_file, "r", encoding="utf-8") as f:
+            m = json.load(f)
+            resolution = m.get("target_resolution", "1080p")
+            title = m.get("title", id)
+    w, h = RESOLUTION_MAP.get(resolution, (1920, 1080))
+    return {"project_id": id, "title": title, "resolution": resolution, "width": w, "height": h, "video_available": exists}
+
+
+@app.get("/api/review/{id}/stream")
+def stream_review_video(id: str, request: Request):
+    video_path = os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4")
+    if not os.path.exists(video_path):
+        raise HTTPException(status_code=404, detail="Review video not found. Please render first.")
+
+    file_size = os.path.getsize(video_path)
+    range_header = request.headers.get("range")
+    if not range_header:
+        return FileResponse(video_path, media_type="video/mp4")
+
+    bytes_unit, bytes_range = range_header.split("=", 1)
+    start_str, end_str = bytes_range.split("-", 1)
+    start = int(start_str) if start_str else 0
+    end = int(end_str) if end_str else file_size - 1
+    end = min(end, file_size - 1)
+    chunk_size = (end - start) + 1
+
+    def iterfile():
+        with open(video_path, "rb") as f:
+            f.seek(start)
+            remaining = chunk_size
+            while remaining > 0:
+                data = f.read(min(65536, remaining))
+                if not data:
+                    break
+                remaining -= len(data)
+                yield data
+
+    headers = {
+        "Content-Range": f"bytes {start}-{end}/{file_size}",
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(chunk_size),
+    }
+    return StreamingResponse(iterfile(), status_code=206, media_type="video/mp4", headers=headers)

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>FlowForge AI Studio — 최종 검수 플레이어</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root { --bg: #0b1120; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 1.25rem; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.25rem; }
+        h1 { color: var(--accent); margin: 0; font-size: 1.45rem; }
+        nav { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+        nav a { color: var(--muted); text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 8px; font-weight: 600; font-size: 0.92rem; background: var(--card); border: 1px solid var(--border); }
+        nav a.active, nav a:hover { color: #fff; border-color: var(--accent); }
+        .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 0.9rem 1rem; margin-bottom: 1.25rem; }
+        select, button { padding: 0.55rem 0.95rem; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-weight: 600; }
+        button { background: #0284c7; border: none; cursor: pointer; }
+        .stage { display: flex; justify-content: center; align-items: center; background: #020617; border: 1px solid var(--border); border-radius: 16px; padding: 1rem; min-height: 300px; }
+        .player-box { position: relative; width: 100%; max-height: 75vh; display: flex; justify-content: center; align-items: center; transition: all 0.25s ease; }
+        video { width: 100%; height: 100%; max-height: 72vh; border-radius: 10px; background: #000; object-fit: contain; }
+        .sub-overlay { position: absolute; bottom: 10%; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.72); color: #fff; padding: 0.45rem 0.9rem; border-radius: 8px; font-size: clamp(0.85rem, 2vw, 1.25rem); text-align: center; max-width: 88%; pointer-events: none; }
+        .info-bar { margin-top: 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; color: var(--muted); font-size: 0.9rem; }
+        @media (max-width: 640px) { body { padding: 0.75rem; } .stage { padding: 0.5rem; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>최종 영상 검수 플레이어</h1>
+        <nav>
+            <a href="index.html">통합 제어판</a>
+            <a href="qc.html">QC 리포트</a>
+            <a href="review.html" class="active">최종 검수 플레이어</a>
+        </nav>
+    </header>
+
+    <div class="controls">
+        <select id="projSelect" style="flex:1;min-width:180px;"></select>
+        <button onclick="loadVideo()">영상 불러오기</button>
+        <button id="subToggleBtn" onclick="toggleSubtitles()" style="background:#334155;">자막 ON</button>
+        <span id="sizeInfo" style="color:var(--accent);font-size:0.88rem;font-weight:600;">자동 크기 조정 대기 중</span>
+    </div>
+
+    <div class="stage">
+        <div id="playerBox" class="player-box">
+            <video id="videoPlayer" controls playsinline></video>
+            <div id="subOverlay" class="sub-overlay" style="display:none;"></div>
+        </div>
+    </div>
+
+    <div class="info-bar">
+        <span id="videoMeta">해상도 정보: -</span>
+        <span id="viewportInfo">화면 크기: -</span>
+    </div>
+</div>
+
+<script>
+const API_BASE = ['3000', '3100', '80', ''].includes(window.location.port) ? '' : `http://${window.location.hostname}:8100`;
+let showSubtitles = true;
+let subtitles = [];
+
+function updateViewportLayout() {
+    const video = document.getElementById('videoPlayer');
+    const box = document.getElementById('playerBox');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    document.getElementById('viewportInfo').textContent = `기기 뷰포트: ${vw}×${vh}`;
+
+    const natW = video.videoWidth || 1920;
+    const natH = video.videoHeight || 1080;
+    const aspect = natW / natH;
+    const maxH = Math.floor(vh * 0.72);
+    const maxW = Math.min(vw - 48, 1140);
+
+    let targetW = maxW;
+    let targetH = Math.floor(targetW / aspect);
+    if (targetH > maxH) {
+        targetH = maxH;
+        targetW = Math.floor(targetH * aspect);
+    }
+    box.style.width = `${targetW}px`;
+    box.style.height = `${targetH}px`;
+    document.getElementById('sizeInfo').textContent =
+        `자동 맞춤: ${targetW}×${targetH} (원본 ${natW}×${natH})`;
+}
+
+async function init() {
+    const params = new URLSearchParams(window.location.search);
+    const initialProj = params.get('project') || localStorage.getItem('flowforge_project_id') || '';
+    const res = await fetch(`${API_BASE}/api/projects`).then(r => r.json()).catch(() => ({ projects: [] }));
+    const sel = document.getElementById('projSelect');
+    (res.projects || []).forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.title} (${p.id})`;
+        if (p.id === initialProj) opt.selected = true;
+        sel.appendChild(opt);
+    });
+    window.addEventListener('resize', updateViewportLayout);
+    updateViewportLayout();
+    if (sel.value) loadVideo();
+}
+
+async function loadVideo() {
+    const id = document.getElementById('projSelect').value;
+    if (!id) return;
+    const meta = await fetch(`${API_BASE}/api/review/${encodeURIComponent(id)}/meta`).then(r => r.json());
+    document.getElementById('videoMeta').textContent =
+        `프로젝트: ${meta.title} · 목표 해상도: ${meta.resolution} (${meta.width}×${meta.height}) · 파일: ${meta.video_available ? '준비됨' : '미렌더링'}`;
+
+    const subData = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(id)}/subtitles`).then(r => r.json());
+    subtitles = subData.subtitles || [];
+
+    const video = document.getElementById('videoPlayer');
+    video.src = `${API_BASE}/api/review/${encodeURIComponent(id)}/stream`;
+    video.onloadedmetadata = updateViewportLayout;
+    video.ontimeupdate = () => {
+        const ov = document.getElementById('subOverlay');
+        if (!showSubtitles) { ov.style.display = 'none'; return; }
+        const cur = video.currentTime;
+        const hit = subtitles.find(s => cur >= s.start && cur <= s.end);
+        if (hit) {
+            ov.textContent = hit.text;
+            ov.style.display = 'block';
+        } else {
+            ov.style.display = 'none';
+        }
+    };
+}
+
+function toggleSubtitles() {
+    showSubtitles = !showSubtitles;
+    document.getElementById('subToggleBtn').textContent = showSubtitles ? '자막 ON' : '자막 OFF';
+}
+
+init();
+</script>
+</body>
+</html>

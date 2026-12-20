@@ -1,0 +1,40 @@
+# Environment & Secrets
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+env/
+.venv/
+
+# Outputs & Temporary media (keep .gitkeep)
+outputs/videos/*
+!outputs/videos/.gitkeep
+outputs/reports/*
+!outputs/reports/.gitkeep
+
+# Assets watch and uploaded fonts (keep .gitkeep)
+assets/watch/flow/*
+!assets/watch/flow/.gitkeep
+assets/watch/music/*
+!assets/watch/music/.gitkeep
+assets/fonts/*
+!assets/fonts/.gitkeep
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime projects & Gemini config
+outputs/projects/
+outputs/gemini_config.json
+desktop.ini

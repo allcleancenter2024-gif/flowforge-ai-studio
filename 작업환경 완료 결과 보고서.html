@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlowForge AI Studio — 작업환경 완료 결과 보고서</title>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #1e293b;
+            --sub: #0f172a;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 1.5rem;
+            line-height: 1.6;
+        }
+        .wrap { max-width: 1120px; margin: 0 auto; }
+        .hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 1.75rem;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .hero h1 { margin: 0; color: var(--accent); font-size: 1.65rem; }
+        .hero p { margin: 0.4rem 0 0 0; color: var(--muted); font-size: 0.95rem; }
+        .actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+        button {
+            background: #0284c7;
+            color: #fff;
+            border: none;
+            padding: 0.65rem 1.1rem;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        button:hover { background: #0369a1; }
+        button.sec { background: #334155; }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        .kpi {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.1rem;
+        }
+        .kpi-label { font-size: 0.85rem; color: var(--muted); }
+        .kpi-val { font-size: 1.45rem; font-weight: 800; color: #fff; margin-top: 0.35rem; }
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 9999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            background: rgba(34,197,94,0.2);
+            color: #4ade80;
+        }
+        .section {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.35rem;
+            margin-bottom: 1.25rem;
+        }
+        .section h2 {
+            margin: 0 0 1rem 0;
+            font-size: 1.15rem;
+            color: var(--accent);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); }
+        th { color: var(--accent); font-weight: 700; }
+        code { background: var(--sub); padding: 0.15rem 0.45rem; border-radius: 6px; font-size: 0.86rem; color: #7dd3fc; }
+        pre {
+            background: var(--sub);
+            padding: 1rem;
+            border-radius: 10px;
+            overflow-x: auto;
+            font-size: 0.85rem;
+            border: 1px solid var(--border);
+        }
+        .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+        @media (max-width: 640px) {
+            body { padding: 0.75rem; }
+            .hero { padding: 1.15rem; }
+            table, thead, tbody, th, td, tr { display: block; }
+            th { display: none; }
+            td { padding: 0.4rem 0; border: none; }
+            tr { border-bottom: 1px solid var(--border); padding: 0.5rem 0; }
+        }
+        @media print {
+            body { background: #fff; color: #000; }
+            .actions { display: none; }
+            .section, .kpi, .hero { border-color: #cbd5e1; background: #fff; color: #000; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="hero">
+        <div>
+            <h1>FlowForge AI Studio — 작업환경 완료 결과 보고서</h1>
+            <p>무과금·독립실행형 AI 영상 자동 제작 파이프라인 개발 환경 구축 완료 요약</p>
+        </div>
+        <div class="actions">
+            <button onclick="downloadSelf()">HTML 보고서 다운로드</button>
+            <button class="sec" onclick="window.print()">인쇄 / PDF 저장</button>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi">
+            <div class="kpi-label">아키텍처 상태</div>
+            <div class="kpi-val"><span class="badge">구축 완료</span></div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">외부 유료 API 의존성</div>
+            <div class="kpi-val">0원 (Zero Paid API)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">지원 플랫폼</div>
+            <div class="kpi-val">Windows + Android PWA</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">QC 자동 통과 기준</div>
+            <div class="kpi-val">전 항목 70점 이상</div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>1. 참고 문서 3종 분석 및 반영 내역</h2>
+        <table>
+            <thead>
+                <tr><th>참고 파일</th><th>핵심 내용</th><th>환경 반영 결과</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>github.md</code></td>
+                    <td>폴더 구조, <code>.gitignore</code> 대용량 미디어 제외, GitHub 업로드 가이드</td>
+                    <td>표준 디렉터리(<code>backend</code>, <code>frontend</code>, <code>assets</code>, <code>outputs</code>, <code>tests</code>) 및 <code>.gitignore</code> 유지·정비</td>
+                </tr>
+                <tr>
+                    <td><code>project_plan_md.md</code></td>
+                    <td>11대 기능 설계, 하이브리드 라우터, FastAPI 엔드포인트, PWA UI 구조</td>
+                    <td>누락되었던 목소리·캡션·싱크·Resolve 내보내기 API 및 <code>qc.html</code>·<code>review.html</code> 화면 구현</td>
+                </tr>
+                <tr>
+                    <td><code>work_order_md.md</code></td>
+                    <td>Phase 1~6 단계별 작업 지시, 6대 QC 지표(70점 게이트), 자동 재생성 큐</td>
+                    <td><code>worker_qc.py</code> 70점 게이트, LM Studio 분석 연동, <code>.md</code>/<code>.html</code> 리포트 생성 및 테스트 구축</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>2. 핵심 요구사항 11대 기능 구현 현황</h2>
+        <table>
+            <thead>
+                <tr><th>요구사항</th><th>구현 모듈 / 엔드포인트</th><th>상태</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Docker Compose + FastAPI + 하이브리드 라우터 + 무음 삭제 워커</td><td><code>docker-compose.yml</code>, <code>main.py</code>, <code>router_hybrid.py</code>, <code>worker_media.py</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>무과금 하이브리드 연동 (LM Studio + 개인 Gemini 계정 + ChatGPT/Notebook/Flow)</td><td><code>/api/ai/status</code>, <code>/api/ai/gemini/config</code>, <code>/api/ai/generate</code>, <code>/api/hybrid/export</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>Windows & Android 호환 반응형 PWA + Nginx 프록시</td><td><code>frontend/index.html</code>, <code>nginx.conf</code>, <code>manifest.json</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>자막 자동 생성 및 수동 편집</td><td><code>GET/PUT /api/projects/{id}/subtitles</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>등장인물 목소리 자동 설정 및 수정</td><td><code>GET/PUT /api/projects/{id}/voices</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>영상 내 캡션 및 제목 자동/수동/수정</td><td><code>GET/PUT /api/projects/{id}/overlays</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>사용자 폰트 등록 (.ttf/.otf) 및 캐시 갱신</td><td><code>GET/POST /api/fonts</code> + <code>fc-cache -fv</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>영상-자막 자동 싱크 보정</td><td><code>POST /api/projects/{id}/sync</code> + <code>sync_subtitles_to_segments()</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>영상 업스케일 (720p, 1080p, 2K, 4K) & DaVinci Resolve 연동</td><td><code>POST /api/projects/{id}/upscale</code>, <code>/export/resolve</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>품질 측정(QC) 70점 게이트 + 자동 재생성 + MD/HTML 리포트 + 전용 화면</td><td><code>worker_qc.py</code>, <code>report_generator.py</code>, <code>frontend/qc.html</code></td><td><span class="badge">완료</span></td></tr>
+                <tr><td>최종 검수 전용 반응형 플레이어 화면 (크기 자동 맞춤)</td><td><code>frontend/review.html</code>, <code>GET /api/review/{id}/stream</code> (Range 지원)</td><td><span class="badge">완료</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>3. 빠른 실행 및 접속 방법</h2>
+        <div class="two-col">
+            <div>
+                <h3>Windows PC 실행</h3>
+                <pre>docker compose up -d --build
+# 제어판: http://localhost:3100
+# QC 화면: http://localhost:3100/qc.html
+# 최종 검수: http://localhost:3100/review.html
+# API 문서: http://localhost:8100/docs</pre>
+            </div>
+            <div>
+                <h3>Android 스마트폰 접속</h3>
+                <pre>1. PC와 Android를 동일 Wi-Fi 또는 Tailscale 연결
+2. PC IP 확인: ipconfig
+3. Android Chrome 접속: http://&lt;PC_IP&gt;:3100
+4. '홈 화면에 추가'로 PWA 앱 설치</pre>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>4. 개발자 테스트 및 유지보수</h2>
+        <pre>python -m pytest -v</pre>
+        <p style="color:var(--muted);margin:0;">Dockerfile의 Debian Trixie 호환성 이슈(<code>libgl1-mesa-glx</code> → <code>libgl1</code>) 및 로컬 Python 환경 의존성까지 점검하여 즉시 개발 및 배포 가능한 상태로 준비되었습니다.</p>
+    </div>
+</div>
+
+<script>
+function downloadSelf() {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '작업환경 완료 결과 보고서.html';
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>

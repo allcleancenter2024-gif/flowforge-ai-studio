@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>FlowForge AI Studio — 통합 제어판</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <style>
+        :root { --bg: #0b1120; --card: #1e293b; --input: #0f172a; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --btn: #0284c7; --ok: #22c55e; --warn: #f59e0b; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 1.25rem; }
+        .container { max-width: 1120px; margin: 0 auto; }
+        header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+        h1 { color: var(--accent); margin: 0; font-size: 1.5rem; }
+        nav { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+        nav a { color: var(--muted); text-decoration: none; padding: 0.45rem 0.85rem; border-radius: 8px; font-weight: 600; font-size: 0.92rem; background: #1e293b; border: 1px solid var(--border); }
+        nav a.active, nav a:hover { color: #fff; border-color: var(--accent); background: #0f172a; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.25rem; }
+        .card h2 { margin: 0 0 1rem 0; font-size: 1.1rem; color: var(--accent); }
+        label { display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.88rem; color: #cbd5e1; }
+        input, textarea, select { width: 100%; padding: 0.65rem 0.75rem; border-radius: 8px; border: 1px solid #475569; background: var(--input); color: #fff; margin-bottom: 0.9rem; font-size: 0.92rem; }
+        button { background: var(--btn); color: #fff; border: none; padding: 0.65rem 1.1rem; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.9rem; }
+        button:hover { background: #0369a1; }
+        button.secondary { background: #334155; }
+        button.secondary:hover { background: #475569; }
+        .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+        .pill { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: #334155; color: #e2e8f0; }
+        .pill.ok { background: rgba(34,197,94,0.2); color: #4ade80; }
+        .pill.warn { background: rgba(245,158,11,0.2); color: #fbbf24; }
+        .sub-item { background: var(--input); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem; margin-bottom: 0.6rem; }
+        .sub-times { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+        @media (max-width: 640px) { body { padding: 0.75rem; } .grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>FlowForge AI Studio</h1>
+            <div style="margin-top:0.35rem;">
+                <span id="healthBadge" class="pill warn">연결 확인 중...</span>
+                <span id="activeProjBadge" class="pill">선택된 프로젝트 없음</span>
+            </div>
+        </div>
+        <nav>
+            <a href="index.html" class="active">통합 제어판</a>
+            <a href="qc.html">QC 리포트</a>
+            <a href="review.html">최종 검수 플레이어</a>
+        </nav>
+    </header>
+
+    <div class="grid">
+        <div class="card">
+            <h2>1. 프로젝트 생성 & 선택</h2>
+            <label for="projectSelect">기존 프로젝트 불러오기</label>
+            <div class="row" style="margin-bottom:0.9rem;">
+                <select id="projectSelect" style="margin-bottom:0;flex:1;"></select>
+                <button class="secondary" onclick="loadSelectedProject()">불러오기</button>
+            </div>
+            <form id="projectForm">
+                <label for="title">프로젝트 제목</label>
+                <input type="text" id="title" placeholder="예: AI 기술 트렌드 요약" required>
+                <label for="script">초안 대본 (줄바꿈으로 자막 자동 분할)</label>
+                <textarea id="script" rows="4" placeholder="첫 번째 문장&#10;두 번째 문장" required></textarea>
+                <label for="resolution">목표 업스케일 해상도</label>
+                <select id="resolution">
+                    <option value="720p">720p HD (1280×720)</option>
+                    <option value="1080p" selected>1080p FHD (1920×1080)</option>
+                    <option value="2K">2K QHD (2560×1440)</option>
+                    <option value="4K">4K UHD (3840×2160)</option>
+                </select>
+                <button type="submit">프로젝트 생성 및 초기화</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>2. 내 Gemini 계정 & 하이브리드 AI 라우터</h2>
+            <div class="row" style="margin-bottom:0.75rem;">
+                <input type="password" id="geminiKey" placeholder="개인 Google AI Studio 무료 키 (선택)" style="flex:1;margin-bottom:0;">
+                <select id="geminiModel" style="width:155px;margin-bottom:0;">
+                    <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                    <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                </select>
+                <button class="secondary" onclick="saveGeminiKey()">Gemini 연결</button>
+            </div>
+            <div style="font-size:0.8rem;color:var(--muted);margin-bottom:0.85rem;">
+                무료 키 발급: <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--accent);">Google AI Studio</a> ·
+                웹 브릿지: <a href="https://gemini.google.com" target="_blank" style="color:var(--accent);">Gemini 웹</a>
+            </div>
+            <label for="hybridProvider">AI 실행 엔진</label>
+            <select id="hybridProvider">
+                <option value="auto">자동 라우터 (Gemini 우선 → LM Studio)</option>
+                <option value="gemini">내 Gemini 계정 (gemini-2.5-flash)</option>
+                <option value="lm_studio">로컬 LM Studio</option>
+            </select>
+            <label for="hybridTask">작업 유형</label>
+            <select id="hybridTask">
+                <option value="script_polish">대본 다듬기 & 씬 분할</option>
+                <option value="storyboard">Google Flow / Flow Music 프롬프트 생성</option>
+                <option value="voice_casting">등장인물 목소리 프로필 추천</option>
+                <option value="title_caption">오프닝 제목 & 캡션 추천</option>
+            </select>
+            <div class="row">
+                <button onclick="runHybridAI()">AI 자동 생성 실행</button>
+                <button class="secondary" onclick="exportPrompt()">웹용 프롬프트 복사</button>
+            </div>
+            <textarea id="hybridOutput" rows="4" style="margin-top:0.75rem;" placeholder="AI 생성 결과 또는 웹 브릿지 프롬프트가 여기에 표시됩니다..."></textarea>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>3. 자막 편집 & 자동 싱크</h2>
+            <div id="subtitlesList"></div>
+            <div class="row">
+                <button onclick="saveSubtitles()">자막 저장</button>
+                <button class="secondary" onclick="syncSubtitles()">영상-자막 자동 싱크</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>4. 등장인물 목소리 & 제목/캡션</h2>
+            <label for="voiceTone">기본 화자 톤 / 속도 / 피치</label>
+            <div class="row" style="margin-bottom:0.75rem;">
+                <input type="text" id="voiceTone" value="calm" placeholder="톤 (calm, energetic)" style="flex:1;margin-bottom:0;">
+                <input type="number" id="voiceSpeed" value="1.0" step="0.1" style="width:85px;margin-bottom:0;">
+                <input type="number" id="voicePitch" value="0.0" step="0.5" style="width:85px;margin-bottom:0;">
+            </div>
+            <button class="secondary" onclick="saveVoices()" style="margin-bottom:1rem;">목소리 프로필 저장</button>
+
+            <label for="overlayTitle">영상 내 제목 (Title)</label>
+            <input type="text" id="overlayTitle" placeholder="오프닝 타이틀">
+            <label for="overlayCaption">캡션 (Caption) & 위치</label>
+            <div class="row">
+                <input type="text" id="overlayCaption" placeholder="하단 강조 캡션" style="flex:1;">
+                <select id="overlayPos" style="width:120px;">
+                    <option value="bottom">하단</option>
+                    <option value="top">상단</option>
+                    <option value="center">중앙</option>
+                </select>
+            </div>
+            <button onclick="saveOverlays()">제목/캡션 저장</button>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>5. 사용자 폰트 등록 (.ttf / .otf)</h2>
+            <input type="file" id="fontFile" accept=".ttf,.otf">
+            <button onclick="uploadFont()">폰트 등록하기</button>
+            <div id="fontsList" style="margin-top:0.85rem;font-size:0.88rem;color:var(--muted);"></div>
+        </div>
+
+        <div class="card">
+            <h2>6. 업스케일 · 감시 폴더 · DaVinci Resolve</h2>
+            <div class="row" style="margin-bottom:0.85rem;">
+                <button onclick="renderVideo()">최종 영상 렌더링 (MP4)</button>
+                <button class="secondary" onclick="triggerUpscale()">선택 해상도 업스케일</button>
+                <button class="secondary" onclick="exportResolve()">Resolve FCPXML 내보내기</button>
+                <button class="secondary" onclick="runQC()">QC 품질 측정 실행</button>
+            </div>
+            <div id="watchInfo" style="font-size:0.88rem;color:var(--muted);">감시 폴더 확인 중...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+const API_BASE = ['3000', '3100', '80', ''].includes(window.location.port) ? '' : `http://${window.location.hostname}:8100`;
+let currentProjectId = localStorage.getItem('flowforge_project_id') || '';
+
+async function init() {
+    try {
+        const h = await fetch(`${API_BASE}/health`).then(r => r.json());
+        const badge = document.getElementById('healthBadge');
+        badge.textContent = `LM Studio: ${h.lm_studio} · Gemini: ${h.gemini || 'not_configured'}`;
+        badge.className = 'pill ' + (h.lm_studio === 'connected' || h.gemini === 'connected' ? 'ok' : 'warn');
+    } catch {
+        document.getElementById('healthBadge').textContent = 'API 오프라인';
+    }
+    await refreshProjects();
+    await refreshFonts();
+    await refreshWatch();
+    if (currentProjectId) loadProjectDetails(currentProjectId);
+}
+
+async function refreshProjects() {
+    const res = await fetch(`${API_BASE}/api/projects`).then(r => r.json());
+    const sel = document.getElementById('projectSelect');
+    sel.innerHTML = '<option value="">-- 프로젝트 선택 --</option>';
+    (res.projects || []).forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.title} (${p.id} · ${p.target_resolution})`;
+        if (p.id === currentProjectId) opt.selected = true;
+        sel.appendChild(opt);
+    });
+}
+
+function setActiveProject(id) {
+    currentProjectId = id;
+    localStorage.setItem('flowforge_project_id', id);
+    document.getElementById('activeProjBadge').textContent = id ? `현재 프로젝트: ${id}` : '선택된 프로젝트 없음';
+}
+
+function loadSelectedProject() {
+    const id = document.getElementById('projectSelect').value;
+    if (id) loadProjectDetails(id);
+}
+
+async function loadProjectDetails(id) {
+    setActiveProject(id);
+    const subData = await fetch(`${API_BASE}/api/projects/${id}/subtitles`).then(r => r.json());
+    renderSubtitles(subData.subtitles || []);
+    const voiceData = await fetch(`${API_BASE}/api/projects/${id}/voices`).then(r => r.json());
+    const v = (voiceData.voices || [])[0];
+    if (v) {
+        document.getElementById('voiceTone').value = v.voice_tone || 'calm';
+        document.getElementById('voiceSpeed').value = v.speed ?? 1.0;
+        document.getElementById('voicePitch').value = v.pitch ?? 0.0;
+    }
+    const ov = await fetch(`${API_BASE}/api/projects/${id}/overlays`).then(r => r.json());
+    document.getElementById('overlayTitle').value = ov.title_text || '';
+    document.getElementById('overlayCaption').value = ov.caption_text || '';
+    document.getElementById('overlayPos').value = ov.position || 'bottom';
+}
+
+function renderSubtitles(subs) {
+    const box = document.getElementById('subtitlesList');
+    box.innerHTML = '';
+    subs.forEach((s, idx) => {
+        const div = document.createElement('div');
+        div.className = 'sub-item';
+        div.innerHTML = `
+            <div class="sub-times">
+                <input type="number" step="0.1" class="sub-start" value="${s.start}" placeholder="시작(초)">
+                <input type="number" step="0.1" class="sub-end" value="${s.end}" placeholder="종료(초)">
+            </div>
+            <input type="text" class="sub-text" value="${(s.text || '').replace(/"/g, '&quot;')}" style="margin-bottom:0;">
+        `;
+        box.appendChild(div);
+    });
+}
+
+document.getElementById('projectForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('title').value;
+    const script = document.getElementById('script').value;
+    const target_resolution = document.getElementById('resolution').value;
+    const data = await fetch(`${API_BASE}/api/projects`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, script, target_resolution })
+    }).then(r => r.json());
+    await refreshProjects();
+    await loadProjectDetails(data.project_id);
+    alert(`프로젝트 생성 완료: ${data.project_id}`);
+});
+
+async function saveGeminiKey() {
+    const api_key = document.getElementById('geminiKey').value.trim();
+    const model = document.getElementById('geminiModel').value;
+    if (!api_key) return alert('Google AI Studio 무료 API 키를 입력하세요.');
+    const res = await fetch(`${API_BASE}/api/ai/gemini/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key, model })
+    }).then(r => r.json());
+    alert(res.message || 'Gemini 설정 완료');
+    init();
+}
+
+async function runHybridAI() {
+    const content = document.getElementById('script').value || 'AI 영상 제작 자동화 소개';
+    const task_type = document.getElementById('hybridTask').value;
+    const provider = document.getElementById('hybridProvider').value;
+    document.getElementById('hybridOutput').value = 'AI 생성 중...';
+    const res = await fetch(`${API_BASE}/api/ai/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_type, content, provider })
+    }).then(r => r.json());
+    document.getElementById('hybridOutput').value = `[엔진: ${res.provider}]\n${res.text}`;
+}
+
+async function exportPrompt() {
+    const res = await fetch(`${API_BASE}/api/hybrid/export`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            task_type: document.getElementById('hybridTask').value,
+            target_tool: 'Gemini Pro',
+            content: document.getElementById('script').value || '샘플 영상 주제'
+        })
+    }).then(r => r.json());
+    document.getElementById('hybridOutput').value = res.clipboard_prompt;
+    if (navigator.clipboard) navigator.clipboard.writeText(res.clipboard_prompt).catch(() => {});
+}
+
+async function saveSubtitles() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 생성하거나 선택하세요.');
+    const items = [...document.querySelectorAll('#subtitlesList .sub-item')].map((el, i) => ({
+        id: i + 1,
+        start: parseFloat(el.querySelector('.sub-start').value) || 0,
+        end: parseFloat(el.querySelector('.sub-end').value) || 2,
+        text: el.querySelector('.sub-text').value
+    }));
+    await fetch(`${API_BASE}/api/projects/${currentProjectId}/subtitles`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtitles: items })
+    });
+    alert('자막이 저장되었습니다.');
+}
+
+async function syncSubtitles() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    const res = await fetch(`${API_BASE}/api/projects/${currentProjectId}/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ offset_seconds: 0.0 })
+    }).then(r => r.json());
+    renderSubtitles(res.subtitles || []);
+    alert('자막 싱크 자동 정렬 완료');
+}
+
+async function saveVoices() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    await fetch(`${API_BASE}/api/projects/${currentProjectId}/voices`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            voices: [{
+                character_id: 'narrator',
+                name: '기본 내레이터',
+                voice_tone: document.getElementById('voiceTone').value,
+                speed: parseFloat(document.getElementById('voiceSpeed').value) || 1.0,
+                pitch: parseFloat(document.getElementById('voicePitch').value) || 0.0
+            }]
+        })
+    });
+    alert('목소리 프로필이 저장되었습니다.');
+}
+
+async function saveOverlays() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    await fetch(`${API_BASE}/api/projects/${currentProjectId}/overlays`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            title_text: document.getElementById('overlayTitle').value,
+            caption_text: document.getElementById('overlayCaption').value,
+            position: document.getElementById('overlayPos').value
+        })
+    });
+    alert('제목 및 캡션이 저장되었습니다.');
+}
+
+async function uploadFont() {
+    const fileInput = document.getElementById('fontFile');
+    if (!fileInput.files.length) return alert('폰트(.ttf/.otf) 파일을 선택하세요.');
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    const data = await fetch(`${API_BASE}/api/fonts`, { method: 'POST', body: fd }).then(r => r.json());
+    alert(data.message || '폰트 등록 완료');
+    refreshFonts();
+}
+
+async function refreshFonts() {
+    try {
+        const data = await fetch(`${API_BASE}/api/fonts`).then(r => r.json());
+        document.getElementById('fontsList').textContent = data.fonts.length
+            ? `등록된 폰트: ${data.fonts.join(', ')}`
+            : '등록된 사용자 폰트가 없습니다.';
+    } catch {}
+}
+
+async function refreshWatch() {
+    try {
+        const data = await fetch(`${API_BASE}/api/watch`).then(r => r.json());
+        document.getElementById('watchInfo').textContent =
+            `Google Flow 클립: ${data.flow_clips.length}개 · Flow Music BGM: ${data.music_tracks.length}개`;
+    } catch {}
+}
+
+async function renderVideo() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    const res = document.getElementById('resolution').value;
+    const r = await fetch(`${API_BASE}/api/projects/${currentProjectId}/render?resolution=${res}`, { method: 'POST' });
+    const data = await r.json();
+    if (!r.ok) return alert(data.detail || '렌더링 오류');
+    alert(`${data.message} (QC: ${data.qc.overall_status} ${data.qc.score}점)`);
+}
+
+async function triggerUpscale() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    const res = document.getElementById('resolution').value;
+    const data = await fetch(`${API_BASE}/api/projects/${currentProjectId}/upscale?resolution=${res}`, { method: 'POST' }).then(r => r.json());
+    alert(data.message);
+}
+
+function exportResolve() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    window.open(`${API_BASE}/api/projects/${currentProjectId}/export/resolve`, '_blank');
+}
+
+async function runQC() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    await fetch(`${API_BASE}/api/qc/${currentProjectId}/run`, { method: 'POST' });
+    window.location.href = `qc.html?project=${encodeURIComponent(currentProjectId)}`;
+}
+
+init();
+</script>
+</body>
+</html>
