@@ -151,3 +151,48 @@ def test_real_ffmpeg_render_and_stream(client):
     stream = client.get(f"/api/review/{pid}/stream", headers={"Range": "bytes=0-1023"})
     assert stream.status_code == 206
     assert len(stream.content) == 1024
+
+
+def test_video_upload_and_audio_ducking_settings(client, tmp_path):
+    import subprocess
+    create = client.post(
+        "/api/projects",
+        json={"title": "덕킹 테스트", "script": "음성과 BGM 믹싱", "target_resolution": "720p"},
+    )
+    pid = create.json()["project_id"]
+
+    # Save BGM ducking settings
+    aud = client.put(
+        f"/api/projects/{pid}/audio-settings",
+        json={"ducking_enabled": True, "ducking_threshold": 0.04, "ducking_ratio": 8.0, "bgm_volume": 0.3},
+    )
+    assert aud.status_code == 200
+    assert aud.json()["audio_settings"]["ducking_ratio"] == 8.0
+
+    # Generate a tiny sample MP4 + BGM WAV in watch/music to exercise sidechaincompress
+    sample_mp4 = tmp_path / "sample.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-f", "lavfi", "-t", "2", "-i", "color=c=0x1e293b:s=640x360:r=24",
+            "-f", "lavfi", "-t", "2", "-i", "sine=frequency=440:sample_rate=44100",
+            "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", str(sample_mp4),
+        ],
+        check=True,
+    )
+    bgm_wav = tmp_path / "watch" / "music" / "bgm.wav"
+    bgm_wav.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["ffmpeg", "-y", "-f", "lavfi", "-t", "2", "-i", "sine=frequency=220:sample_rate=44100", str(bgm_wav)],
+        check=True,
+    )
+
+    with open(sample_mp4, "rb") as f:
+        up = client.post(
+            f"/api/projects/{pid}/upload-video?auto_transcribe=false",
+            files={"file": ("sample.mp4", f, "video/mp4")},
+        )
+    assert up.status_code == 200
+
+    ren = client.post(f"/api/projects/{pid}/render?resolution=720p")
+    assert ren.status_code == 200
+    assert ren.json()["render"]["ducking_applied"] is True

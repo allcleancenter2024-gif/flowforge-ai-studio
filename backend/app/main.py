@@ -20,6 +20,7 @@ from .worker_media import (
     scan_watch_folders,
     export_davinci_fcpxml,
     render_project_video,
+    transcribe_video_to_subtitles,
 )
 from .worker_qc import run_qc_check
 from .report_generator import generate_reports
@@ -115,6 +116,13 @@ class AIGenerateRequest(BaseModel):
     task_type: str = "script_polish"
     content: str
     provider: str = "auto"  # auto | gemini | lm_studio
+
+
+class AudioSettingsUpdate(BaseModel):
+    ducking_enabled: bool = True
+    ducking_threshold: float = 0.03
+    ducking_ratio: float = 6.0
+    bgm_volume: float = 0.35
 
 
 def _project_path(project_id: str, filename: str) -> str:
@@ -320,6 +328,77 @@ def sync_project_subtitles(id: str, payload: SyncRequest):
     return {"message": "Subtitles synchronized successfully", "subtitles": synced}
 
 
+def _find_source_video(project_id: str) -> Optional[str]:
+    proj_dir = os.path.join(PROJECTS_DIR, project_id)
+    if os.path.exists(proj_dir):
+        for ext in (".mp4", ".mov", ".mkv", ".webm"):
+            p = os.path.join(proj_dir, f"source_video{ext}")
+            if os.path.exists(p):
+                return p
+    return None
+
+
+@app.post("/api/projects/{id}/upload-video")
+async def upload_project_video(
+    id: str,
+    file: UploadFile = File(...),
+    auto_transcribe: bool = True,
+    model_size: str = "tiny",
+    language: Optional[str] = None,
+):
+    _ensure_dirs()
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in (".mp4", ".mov", ".mkv", ".webm"):
+        raise HTTPException(status_code=400, detail="Unsupported video format. Use mp4, mov, mkv, or webm.")
+
+    dest_path = _project_path(id, f"source_video{ext}")
+    content = await file.read()
+    with open(dest_path, "wb") as f:
+        f.write(content)
+
+    transcription = {"success": False, "subtitles": []}
+    if auto_transcribe:
+        transcription = transcribe_video_to_subtitles(dest_path, model_size=model_size, language=language)
+        if transcription["success"] and transcription["subtitles"]:
+            with open(_project_path(id, "subtitles.json"), "w", encoding="utf-8") as f:
+                json.dump({"project_id": id, "subtitles": transcription["subtitles"]}, f, ensure_ascii=False, indent=2)
+
+    return {
+        "message": "영상이 업로드되었습니다." + (" 자막 자동 추출 완료." if transcription.get("success") else ""),
+        "video_path": dest_path,
+        "transcription": transcription,
+    }
+
+
+@app.post("/api/projects/{id}/transcribe")
+def transcribe_project(id: str, model_size: str = "tiny", language: Optional[str] = None):
+    src = _find_source_video(id) or os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4")
+    if not os.path.exists(src):
+        raise HTTPException(status_code=404, detail="No uploaded or rendered video found for transcription.")
+    res = transcribe_video_to_subtitles(src, model_size=model_size, language=language)
+    if res["success"] and res["subtitles"]:
+        with open(_project_path(id, "subtitles.json"), "w", encoding="utf-8") as f:
+            json.dump({"project_id": id, "subtitles": res["subtitles"]}, f, ensure_ascii=False, indent=2)
+    return res
+
+
+@app.get("/api/projects/{id}/audio-settings")
+def get_audio_settings(id: str):
+    a_path = _project_path(id, "audio_settings.json")
+    if not os.path.exists(a_path):
+        return AudioSettingsUpdate().model_dump()
+    with open(a_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@app.put("/api/projects/{id}/audio-settings")
+def update_audio_settings(id: str, payload: AudioSettingsUpdate):
+    a_path = _project_path(id, "audio_settings.json")
+    with open(a_path, "w", encoding="utf-8") as f:
+        json.dump(payload.model_dump(), f, ensure_ascii=False, indent=2)
+    return {"message": "BGM 오디오 덕킹 설정이 저장되었습니다.", "audio_settings": payload.model_dump()}
+
+
 @app.post("/api/projects/{id}/render")
 def render_project(id: str, resolution: Optional[str] = None):
     _ensure_dirs()
@@ -334,7 +413,20 @@ def render_project(id: str, resolution: Optional[str] = None):
         raise HTTPException(status_code=400, detail="Invalid resolution preset.")
     subs = get_subtitles(id).get("subtitles", [])
     overlay = get_overlays(id)
-    res = render_project_video(id, subs, overlay=overlay, resolution=target_res, output_dir=OUTPUT_VIDEOS_DIR)
+    audio_cfg = get_audio_settings(id)
+    src_video = _find_source_video(id)
+    res = render_project_video(
+        id,
+        subs,
+        overlay=overlay,
+        resolution=target_res,
+        output_dir=OUTPUT_VIDEOS_DIR,
+        source_video_path=src_video,
+        ducking_enabled=audio_cfg.get("ducking_enabled", True),
+        ducking_threshold=audio_cfg.get("ducking_threshold", 0.03),
+        ducking_ratio=audio_cfg.get("ducking_ratio", 6.0),
+        bgm_volume=audio_cfg.get("bgm_volume", 0.35),
+    )
     if not res["success"]:
         raise HTTPException(status_code=500, detail=f"FFmpeg render failed: {res['stderr']}")
     qc = run_qc_check(id, video_path=res["output_video"])

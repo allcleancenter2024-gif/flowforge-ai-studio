@@ -112,7 +112,11 @@
 
     <div class="grid">
         <div class="card">
-            <h2>3. 자막 편집 & 자동 싱크</h2>
+            <h2>3. 영상 업로드 · faster-whisper 자막 추출 & 싱크</h2>
+            <div class="row" style="margin-bottom:0.75rem;">
+                <input type="file" id="videoUploadFile" accept=".mp4,.mov,.mkv,.webm" style="flex:1;margin-bottom:0;">
+                <button class="secondary" onclick="uploadAndTranscribe()">업로드 & 자막 추출</button>
+            </div>
             <div id="subtitlesList"></div>
             <div class="row">
                 <button onclick="saveSubtitles()">자막 저장</button>
@@ -154,7 +158,28 @@
         </div>
 
         <div class="card">
-            <h2>6. 업스케일 · 감시 폴더 · DaVinci Resolve</h2>
+            <h2>6. BGM 덕킹 · 업스케일 · 감시 폴더 · DaVinci Resolve</h2>
+            <div style="background:var(--input);border:1px solid var(--border);border-radius:10px;padding:0.75rem;margin-bottom:0.9rem;">
+                <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;cursor:pointer;">
+                    <input type="checkbox" id="duckingEnabled" checked style="width:auto;margin:0;">
+                    <span>BGM 오디오 덕킹 (sidechaincompress) 활성화</span>
+                </label>
+                <div class="row">
+                    <div style="flex:1;min-width:90px;">
+                        <label for="bgmVolume" style="font-size:0.78rem;">BGM 볼륨</label>
+                        <input type="number" id="bgmVolume" value="0.35" step="0.05" min="0" max="1" style="margin-bottom:0;">
+                    </div>
+                    <div style="flex:1;min-width:90px;">
+                        <label for="duckThreshold" style="font-size:0.78rem;">임계값(Threshold)</label>
+                        <input type="number" id="duckThreshold" value="0.03" step="0.01" min="0.005" max="0.5" style="margin-bottom:0;">
+                    </div>
+                    <div style="flex:1;min-width:90px;">
+                        <label for="duckRatio" style="font-size:0.78rem;">압축비(Ratio)</label>
+                        <input type="number" id="duckRatio" value="6.0" step="0.5" min="1" max="20" style="margin-bottom:0;">
+                    </div>
+                </div>
+                <button class="secondary" onclick="saveAudioSettings()" style="margin-top:0.65rem;">오디오 덕킹 설정 저장</button>
+            </div>
             <div class="row" style="margin-bottom:0.85rem;">
                 <button onclick="renderVideo()">최종 영상 렌더링 (MP4)</button>
                 <button class="secondary" onclick="triggerUpscale()">선택 해상도 업스케일</button>
@@ -224,6 +249,11 @@ async function loadProjectDetails(id) {
     document.getElementById('overlayTitle').value = ov.title_text || '';
     document.getElementById('overlayCaption').value = ov.caption_text || '';
     document.getElementById('overlayPos').value = ov.position || 'bottom';
+    const aud = await fetch(`${API_BASE}/api/projects/${id}/audio-settings`).then(r => r.json());
+    document.getElementById('duckingEnabled').checked = aud.ducking_enabled !== false;
+    document.getElementById('bgmVolume').value = aud.bgm_volume ?? 0.35;
+    document.getElementById('duckThreshold').value = aud.ducking_threshold ?? 0.03;
+    document.getElementById('duckRatio').value = aud.ducking_ratio ?? 6.0;
 }
 
 function renderSubtitles(subs) {
@@ -382,6 +412,37 @@ async function refreshWatch() {
         document.getElementById('watchInfo').textContent =
             `Google Flow 클립: ${data.flow_clips.length}개 · Flow Music BGM: ${data.music_tracks.length}개`;
     } catch {}
+}
+
+async function uploadAndTranscribe() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    const inp = document.getElementById('videoUploadFile');
+    if (!inp.files.length) return alert('업로드할 영상 파일을 선택하세요.');
+    const fd = new FormData();
+    fd.append('file', inp.files[0]);
+    const res = await fetch(`${API_BASE}/api/projects/${currentProjectId}/upload-video?auto_transcribe=true`, {
+        method: 'POST',
+        body: fd
+    }).then(r => r.json());
+    if (res.transcription && res.transcription.subtitles && res.transcription.subtitles.length) {
+        renderSubtitles(res.transcription.subtitles);
+    }
+    alert(res.message || '업로드 완료');
+}
+
+async function saveAudioSettings() {
+    if (!currentProjectId) return alert('먼저 프로젝트를 선택하세요.');
+    const res = await fetch(`${API_BASE}/api/projects/${currentProjectId}/audio-settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            ducking_enabled: document.getElementById('duckingEnabled').checked,
+            bgm_volume: parseFloat(document.getElementById('bgmVolume').value) || 0.35,
+            ducking_threshold: parseFloat(document.getElementById('duckThreshold').value) || 0.03,
+            ducking_ratio: parseFloat(document.getElementById('duckRatio').value) || 6.0
+        })
+    }).then(r => r.json());
+    alert(res.message || '오디오 덕킹 설정 저장 완료');
 }
 
 async function renderVideo() {

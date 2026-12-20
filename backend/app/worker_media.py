@@ -186,14 +186,60 @@ def write_srt_file(subtitles: List[Dict[str, Any]], srt_path: str) -> str:
     return srt_path
 
 
+def _has_audio_stream(video_path: str) -> bool:
+    """Checks via ffprobe whether the media file contains an audio stream."""
+    try:
+        proc = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "json", video_path],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=10,
+        )
+        info = json.loads(proc.stdout or "{}")
+        return len(info.get("streams", [])) > 0
+    except Exception:
+        return False
+
+
+def transcribe_video_to_subtitles(
+    video_path: str,
+    model_size: str = "tiny",
+    language: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Extracts subtitles from video/audio using local faster-whisper."""
+    if not os.path.exists(video_path):
+        return {"success": False, "subtitles": [], "error": "Video file not found"}
+    try:
+        from faster_whisper import WhisperModel
+        model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        segments, info = model.transcribe(video_path, language=language, vad_filter=True)
+        subs = []
+        for idx, seg in enumerate(segments, 1):
+            text = (seg.text or "").strip()
+            if text:
+                subs.append({
+                    "id": idx,
+                    "start": round(float(seg.start), 2),
+                    "end": round(float(seg.end), 2),
+                    "text": text,
+                    "speaker": "narrator",
+                })
+        return {"success": True, "subtitles": subs, "language": getattr(info, "language", language or "auto")}
+    except Exception as e:
+        return {"success": False, "subtitles": [], "error": str(e)}
+
+
 def render_project_video(
     project_id: str,
     subtitles: List[Dict[str, Any]],
     overlay: Optional[Dict[str, Any]] = None,
     resolution: str = "1080p",
     output_dir: Optional[str] = None,
+    source_video_path: Optional[str] = None,
+    ducking_enabled: bool = True,
+    ducking_threshold: float = 0.03,
+    ducking_ratio: float = 6.0,
+    bgm_volume: float = 0.35,
 ) -> Dict[str, Any]:
-    """Renders final MP4 video with watch-folder clip (or generated canvas), subtitles, and upscale."""
+    """Renders final MP4 video with uploaded/watch-folder clip, BGM sidechaincompress ducking, subtitles, and upscale."""
     out_dir = output_dir or OUTPUT_VIDEOS
     os.makedirs(out_dir, exist_ok=True)
     output_video = os.path.join(out_dir, f"{project_id}.mp4")
@@ -203,13 +249,19 @@ def render_project_video(
     duration = max(5.0, round(max_end + 0.5, 2))
 
     watch = scan_watch_folders()
-    has_clip = len(watch["flow_clips"]) > 0
+    if source_video_path and os.path.exists(source_video_path):
+        primary_clip = source_video_path
+    elif watch["flow_clips"]:
+        primary_clip = os.path.join(WATCH_FLOW, watch["flow_clips"][0])
+    else:
+        primary_clip = None
+
     has_music = len(watch["music_tracks"]) > 0
+    source_has_audio = bool(primary_clip and _has_audio_stream(primary_clip))
 
     srt_path = os.path.join(out_dir, f"{project_id}.srt")
     write_srt_file(subtitles, srt_path)
 
-    # Escape path for FFmpeg subtitles filter
     srt_escaped = srt_path.replace("\\", "/").replace(":", "\\:")
     fonts_escaped = FONTS_DIR.replace("\\", "/").replace(":", "\\:")
     vf_parts = [f"scale=w={w}:h={h}:flags=lanczos"]
@@ -218,17 +270,32 @@ def render_project_video(
     vf = ",".join(vf_parts)
 
     cmd = ["ffmpeg", "-y"]
-    if has_clip:
-        clip_path = os.path.join(WATCH_FLOW, watch["flow_clips"][0])
-        cmd += ["-stream_loop", "-1", "-t", str(duration), "-i", clip_path]
+    if primary_clip:
+        cmd += ["-stream_loop", "-1", "-t", str(duration), "-i", primary_clip]
     else:
         cmd += ["-f", "lavfi", "-t", str(duration), "-i", f"color=c=0x0f172a:s={w}x{h}:r=30"]
 
     if has_music:
         music_path = os.path.join(WATCH_MUSIC, watch["music_tracks"][0])
-        cmd += ["-t", str(duration), "-i", music_path, "-map", "0:v:0", "-map", "1:a:0"]
+        cmd += ["-stream_loop", "-1", "-t", str(duration), "-i", music_path]
     else:
-        cmd += ["-f", "lavfi", "-t", str(duration), "-i", "anullsrc=channel_layout=stereo:sample_rate=44100", "-map", "0:v:0", "-map", "1:a:0"]
+        cmd += ["-f", "lavfi", "-t", str(duration), "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
+
+    if source_has_audio and has_music and ducking_enabled:
+        fc = (
+            f"[1:a]volume={bgm_volume}[bgm];"
+            f"[0:a]asplit=2[voice][sc];"
+            f"[bgm][sc]sidechaincompress=threshold={ducking_threshold}:ratio={ducking_ratio}:attack=20:release=250[ducked];"
+            f"[voice][ducked]amix=inputs=2:duration=first:dropout_transition=2[aout]"
+        )
+        cmd += ["-filter_complex", fc, "-map", "0:v:0", "-map", "[aout]"]
+    elif source_has_audio and has_music:
+        fc = f"[1:a]volume={bgm_volume}[bgm];[0:a][bgm]amix=inputs=2:duration=first[aout]"
+        cmd += ["-filter_complex", fc, "-map", "0:v:0", "-map", "[aout]"]
+    elif source_has_audio:
+        cmd += ["-map", "0:v:0", "-map", "0:a:0"]
+    else:
+        cmd += ["-map", "0:v:0", "-map", "1:a:0"]
 
     cmd += [
         "-vf", vf,
@@ -238,7 +305,6 @@ def render_project_video(
     ]
     proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if proc.returncode != 0 and subtitles:
-        # Fallback without subtitle filter if libass/fonts are unavailable
         cmd_fallback = [c if c != vf else f"scale=w={w}:h={h}:flags=lanczos" for c in cmd]
         proc = subprocess.run(cmd_fallback, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
@@ -249,6 +315,7 @@ def render_project_video(
         "width": w,
         "height": h,
         "duration": duration,
+        "ducking_applied": bool(source_has_audio and has_music and ducking_enabled),
         "success": proc.returncode == 0 and os.path.exists(output_video),
         "stderr": proc.stderr[-400:] if proc.returncode != 0 else "",
     }
