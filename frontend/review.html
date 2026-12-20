@@ -55,6 +55,11 @@
         <span id="videoMeta">해상도 정보: -</span>
         <span id="viewportInfo">화면 크기: -</span>
     </div>
+
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.1rem;margin-top:1.25rem;">
+        <h2 style="margin:0 0 0.75rem 0;font-size:1.05rem;color:var(--accent);">영속 작업 이력 (SQLite Jobs DB)</h2>
+        <div id="jobsList" style="font-size:0.88rem;color:var(--muted);">불러오는 중...</div>
+    </div>
 </div>
 
 <script>
@@ -101,7 +106,25 @@ async function init() {
     });
     window.addEventListener('resize', updateViewportLayout);
     updateViewportLayout();
+    loadJobs();
     if (sel.value) loadVideo();
+}
+
+async function loadJobs() {
+    const box = document.getElementById('jobsList');
+    try {
+        const data = await fetch(`${API_BASE}/api/jobs`).then(r => r.json());
+        const jobs = data.jobs || [];
+        if (!jobs.length) { box.textContent = '등록된 작업 이력이 없습니다.'; return; }
+        box.innerHTML = jobs.map(j =>
+            `<div style="padding:0.45rem 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+                <span><strong>${j.id}</strong> · ${j.filename}</span>
+                <span>상태: <strong>${j.status}</strong> (${j.progress}%) · 엔진: ${j.llm_provider}</span>
+            </div>`
+        ).join('');
+    } catch {
+        box.textContent = '작업 이력을 불러오지 못했습니다.';
+    }
 }
 
 async function loadVideo() {
