@@ -172,9 +172,10 @@ def test_v16_optimizations_indexes_cache_and_version(client, tmp_path, monkeypat
     from sqlalchemy import text
     from app import db as db_mod
     from app import qc_measurements
+    from app.version import VERSION
 
     health = client.get("/health").json()
-    assert health["version"] == "1.6.0"
+    assert health["version"] == VERSION
 
     with db_mod.engine.connect() as conn:
         indexes = {row[0] for row in conn.execute(text("SELECT name FROM sqlite_master WHERE type='index'")).fetchall()}

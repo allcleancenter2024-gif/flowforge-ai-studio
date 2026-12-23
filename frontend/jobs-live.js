@@ -7,7 +7,8 @@ window.FlowForgeJobs = {
             const row = document.createElement('div');
             row.style.cssText = 'padding:.65rem 0;border-bottom:1px solid #334155;overflow-wrap:anywhere';
             const label = document.createElement('div');
-            label.textContent = `${job.id} · ${job.filename} · ${job.status} (${job.progress}%) · 재시도 ${job.retry_count || 0}/3`;
+            const workerTag = job.worker_id ? ` · 워커 ${job.worker_id}` : '';
+            label.textContent = `${job.id} · ${job.filename} · ${job.status} (${job.progress}%)${workerTag} · 재시도 ${job.retry_count || 0}/3`;
             const bar = document.createElement('progress');
             bar.max = 100; bar.value = job.progress;
             bar.style.width = '100%';

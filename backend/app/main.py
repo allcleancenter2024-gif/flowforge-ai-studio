@@ -28,6 +28,7 @@ from .worker_media import (
     export_davinci_fcpxml,
     render_project_video,
     transcribe_video_to_subtitles,
+    resolve_whisper_model,
 )
 from .worker_qc import run_qc_check, MAX_RETRY_COUNT, persist_qc_result
 from .qc_measurements import POLICY_PRESETS, get_active_policy_info, save_policy
@@ -450,22 +451,26 @@ async def upload_project_video(
     id: str,
     file: UploadFile = File(...),
     auto_transcribe: bool = True,
-    model_size: str = "tiny",
+    model_size: Optional[str] = None,
     language: Optional[str] = None,
 ):
     _ensure_dirs()
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in (".mp4", ".mov", ".mkv", ".webm"):
         raise HTTPException(status_code=400, detail="Unsupported video format. Use mp4, mov, mkv, or webm.")
+    try:
+        resolved_model = resolve_whisper_model(model_size)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
     dest_path = _project_path(id, f"source_video{ext}")
     content = await file.read()
     with open(dest_path, "wb") as f:
         f.write(content)
 
-    transcription = {"success": False, "subtitles": []}
+    transcription = {"success": False, "subtitles": [], "model_size": resolved_model}
     if auto_transcribe:
-        transcription = await run_in_threadpool(transcribe_video_to_subtitles, dest_path, model_size=model_size, language=language)
+        transcription = await run_in_threadpool(transcribe_video_to_subtitles, dest_path, model_size=resolved_model, language=language)
         if transcription["success"] and transcription["subtitles"]:
             with open(_project_path(id, "subtitles.json"), "w", encoding="utf-8") as f:
                 json.dump({"project_id": id, "subtitles": transcription["subtitles"]}, f, ensure_ascii=False, indent=2)
@@ -480,11 +485,15 @@ async def upload_project_video(
 
 
 @app.post("/api/projects/{id}/transcribe")
-def transcribe_project(id: str, model_size: str = "tiny", language: Optional[str] = None):
+def transcribe_project(id: str, model_size: Optional[str] = None, language: Optional[str] = None):
+    try:
+        resolved_model = resolve_whisper_model(model_size)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
     src = _find_source_video(id) or os.path.join(OUTPUT_VIDEOS_DIR, f"{id}.mp4")
     if not os.path.exists(src):
         raise HTTPException(status_code=404, detail="No uploaded or rendered video found for transcription.")
-    res = transcribe_video_to_subtitles(src, model_size=model_size, language=language)
+    res = transcribe_video_to_subtitles(src, model_size=resolved_model, language=language)
     if res["success"] and res["subtitles"]:
         with open(_project_path(id, "subtitles.json"), "w", encoding="utf-8") as f:
             json.dump({"project_id": id, "subtitles": res["subtitles"]}, f, ensure_ascii=False, indent=2)

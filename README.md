@@ -1,4 +1,4 @@
-# FlowForge AI Studio — v1.6.0
+# FlowForge AI Studio — v1.7.0
 
 <!-- QC_V14_BEGIN -->
 ## v1.4.0 QC 실제 측정·보정 (2026-12-21)

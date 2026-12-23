@@ -127,6 +127,11 @@
             <h2>3. 영상 업로드 · faster-whisper 자막 추출 & 싱크</h2>
             <div class="row" style="margin-bottom:0.75rem;">
                 <input type="file" id="videoUploadFile" accept=".mp4,.mov,.mkv,.webm" style="flex:1;margin-bottom:0;">
+                <select id="whisperModelSize" style="width:140px;margin-bottom:0;" title="Whisper STT 모델 크기">
+                    <option value="tiny" selected>Whisper tiny (빠름)</option>
+                    <option value="base">Whisper base (균형)</option>
+                    <option value="small">Whisper small (정밀)</option>
+                </select>
                 <button class="secondary" onclick="uploadAndTranscribe()">업로드 & 자막 추출</button>
             </div>
             <div id="subtitlesList"></div>
@@ -230,8 +235,12 @@ async function refreshDeps() {
         const ok = d.ffmpeg && d.ffmpeg.installed;
         fb.textContent = ok ? 'FFmpeg: 설치됨' : 'FFmpeg: 미설치';
         fb.className = 'pill ' + (ok ? 'ok' : 'warn');
+        const stt = d.stt || {};
+        const sttLabel = stt.installed ? 'STT: 로컬 활성' : `STT: ${stt.mode || '미설치'}`;
+        const slots = d.max_concurrent_media || 1;
+        const sttNote = stt.installed ? '' : (stt.guidance ? ` · 안내: ${stt.guidance}` : '');
         document.getElementById('depsDetail').textContent =
-            `버전: v${d.version} · 실행파일: ${d.exe_filename} (${d.exe_available ? '다운로드 가능' : '미빌드'}) · FFmpeg: ${ok ? d.ffmpeg.ffmpeg_path : '설치 필요'}`;
+            `버전: v${d.version} · 실행파일: ${d.exe_filename} (${d.exe_available ? '다운로드 가능' : '미빌드'}) · FFmpeg: ${ok ? d.ffmpeg.ffmpeg_path : '설치 필요'} · ${sttLabel} · 동시 미디어 슬롯: ${slots}${sttNote}`;
     } catch {}
 }
 
@@ -461,7 +470,8 @@ async function uploadAndTranscribe() {
     if (!inp.files.length) return alert('업로드할 영상 파일을 선택하세요.');
     const fd = new FormData();
     fd.append('file', inp.files[0]);
-    const res = await fetch(`${API_BASE}/api/projects/${currentProjectId}/upload-video?auto_transcribe=true`, {
+    const modelSize = encodeURIComponent(document.getElementById('whisperModelSize')?.value || 'tiny');
+    const res = await fetch(`${API_BASE}/api/projects/${currentProjectId}/upload-video?auto_transcribe=true&model_size=${modelSize}`, {
         method: 'POST',
         body: fd
     }).then(r => r.json());

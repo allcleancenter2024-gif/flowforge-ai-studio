@@ -252,19 +252,30 @@ def _has_audio_stream(video_path: str) -> bool:
         return False
 
 
+ALLOWED_WHISPER_MODELS = ("tiny", "base", "small")
+
+
+def resolve_whisper_model(model_size: Optional[str] = None) -> str:
+    chosen = (model_size or os.getenv("WHISPER_MODEL_SIZE", "tiny")).strip().lower()
+    if chosen not in ALLOWED_WHISPER_MODELS:
+        raise ValueError(f"Unsupported Whisper model_size '{chosen}'. Allowed: {', '.join(ALLOWED_WHISPER_MODELS)}")
+    return chosen
+
+
 @serialized_media
 def transcribe_video_to_subtitles(
     video_path: str,
-    model_size: str = "tiny",
+    model_size: Optional[str] = None,
     language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Extracts subtitles from video/audio using local faster-whisper."""
     if not os.path.exists(video_path):
         return {"success": False, "subtitles": [], "error": "Video file not found"}
+    resolved_model = resolve_whisper_model(model_size)
     model = None
     try:
         from faster_whisper import WhisperModel
-        model = WhisperModel(model_size, device="cpu", compute_type="int8")
+        model = WhisperModel(resolved_model, device="cpu", compute_type="int8")
         segments, info = model.transcribe(video_path, language=language, vad_filter=True)
         subs = []
         for idx, seg in enumerate(segments, 1):
@@ -277,9 +288,14 @@ def transcribe_video_to_subtitles(
                     "text": text,
                     "speaker": "narrator",
                 })
-        return {"success": True, "subtitles": subs, "language": getattr(info, "language", language or "auto")}
+        return {
+            "success": True,
+            "subtitles": subs,
+            "model_size": resolved_model,
+            "language": getattr(info, "language", language or "auto"),
+        }
     except Exception as e:
-        return {"success": False, "subtitles": [], "error": str(e)}
+        return {"success": False, "subtitles": [], "model_size": resolved_model, "error": str(e)}
     finally:
         if model is not None:
             del model

@@ -29,6 +29,8 @@ assert.ok(elements.get('metricsGrid').children.every(card=>card.children[0].text
 assert.equal(elements.get('statusBadge').className,'badge fail');
 render('legacy_unverified','PASS',Object.fromEntries(keys.map(key=>[key,100])));
 assert.match(elements.get('statusBadge').textContent,/NEEDS_REVIEW/);
+vm.runInContext(`populatePolicyEditor(${JSON.stringify({target_lufs:-14,max_true_peak_dbtp:-1,silence_db:-35,silence_min_seconds:0.4,max_silence_ratio:0.1,max_bad_frame_ratio:0.05,sync_tolerance_seconds:0.3,min_laplacian_variance:80,min_text_contrast:4.5})})`,context);
+assert.equal(elements.get('policyFieldsGrid').children.length,9);
 async function checkMainRender(workerAvailable=true) {
   const source = fs.readFileSync('frontend/index.html','utf8');
   const body = source.slice(source.indexOf('async function renderVideo() {'),source.indexOf('\nasync function triggerUpscale()'));
@@ -41,7 +43,7 @@ async function checkMainRender(workerAvailable=true) {
   assert.equal(window.location.href,'qc.html?project=proj_test');
 }
 checkMainRender(true).then(()=>checkMainRender(false)).then(()=>{
-  const result={checks:6,status:'passed',coverage:['unknown scores','simulation provenance','legacy record','text-only insertion','async render and QC navigation','standalone synchronous fallback'],visual_browser_test:false};
+  const result={checks:7,status:'passed',coverage:['unknown scores','simulation provenance','legacy record','text-only insertion','custom policy editor 9 fields','async render and QC navigation','standalone synchronous fallback'],visual_browser_test:false};
   if(process.argv[2]) fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n');
   console.log(JSON.stringify(result));
 }).catch(error=>{console.error(error);process.exitCode=1;});

@@ -64,6 +64,15 @@
         <span id="presetStatus" style="font-size:0.85rem;color:var(--muted);flex:1;min-width:180px;"></span>
     </div>
 
+    <details id="policyEditorDetails" class="panel" style="padding:1rem 1.25rem;">
+        <summary style="cursor:pointer;font-weight:700;color:var(--accent);font-size:0.95rem;">세부 QC 임계값 직접 편집 (9개 항목)</summary>
+        <div id="policyFieldsGrid" class="grid" style="margin-top:0.85rem;margin-bottom:0.85rem;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">
+            <button onclick="saveCustomPolicy()">세부 임계값 저장</button>
+            <span id="customPolicyStatus" style="font-size:0.85rem;color:var(--muted);"></span>
+        </div>
+    </details>
+
     <div class="panel"><h2>실시간 작업 진행률</h2><div id="jobsList" aria-live="polite"></div></div>
     <div class="summary">
         <div>
@@ -125,11 +134,46 @@ async function init() {
     });
 }
 
+const POLICY_FIELD_LABELS = {
+    target_lufs: '목표 음량 (LUFS)',
+    max_true_peak_dbtp: '최대 피크 (dBTP)',
+    silence_db: '무음 임계 (dB)',
+    silence_min_seconds: '최소 무음 길이 (초)',
+    max_silence_ratio: '허용 무음 비율',
+    max_bad_frame_ratio: '허용 블랙/정지 비율',
+    sync_tolerance_seconds: '자막 싱크 오차 (초)',
+    min_laplacian_variance: '최소 선명도 (Laplacian)',
+    min_text_contrast: '최소 자막 대비 (WCAG)'
+};
+
+function populatePolicyEditor(policy) {
+    const grid = document.getElementById('policyFieldsGrid');
+    if (!grid || !policy) return;
+    grid.replaceChildren();
+    for (const [key, labelText] of Object.entries(POLICY_FIELD_LABELS)) {
+        const wrap = document.createElement('label');
+        wrap.style.cssText = 'display:flex;flex-direction:column;gap:0.3rem;font-size:0.82rem;color:var(--muted);';
+        const title = document.createElement('span');
+        title.textContent = labelText;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.step = 'any';
+        input.id = 'pol_' + key;
+        input.value = policy[key] ?? '';
+        input.style.cssText = 'padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:0.85rem;';
+        wrap.append(title, input);
+        grid.append(wrap);
+    }
+}
+
 async function loadPresets() {
     const sel = document.getElementById('presetSelect');
     const statusEl = document.getElementById('presetStatus');
     try {
-        const data = await fetch(`${API_BASE}/api/qc/presets`).then(r => r.json());
+        const [data, active] = await Promise.all([
+            fetch(`${API_BASE}/api/qc/presets`).then(r => r.json()),
+            fetch(`${API_BASE}/api/qc/policy`).then(r => r.json())
+        ]);
         sel.replaceChildren();
         for (const item of (data.presets || [])) {
             const opt = document.createElement('option');
@@ -139,6 +183,7 @@ async function loadPresets() {
             sel.appendChild(opt);
         }
         statusEl.textContent = `현재 적용: ${data.active_preset || 'default'}`;
+        populatePolicyEditor(active.policy);
     } catch (_) {
         statusEl.textContent = '프리셋 목록을 불러오지 못했습니다.';
     }
@@ -158,8 +203,37 @@ async function applyPreset() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || '적용 실패');
         statusEl.textContent = `프리셋 적용 완료: ${data.preset} (LUFS ${data.policy.target_lufs}, 선명도 ${data.policy.min_laplacian_variance})`;
+        populatePolicyEditor(data.policy);
     } catch (err) {
         statusEl.textContent = `적용 오류: ${err.message}`;
+    }
+}
+
+async function saveCustomPolicy() {
+    const statusEl = document.getElementById('customPolicyStatus');
+    const overrides = {};
+    for (const key of Object.keys(POLICY_FIELD_LABELS)) {
+        const el = document.getElementById('pol_' + key);
+        if (!el) continue;
+        const val = Number(el.value);
+        if (!Number.isFinite(val)) {
+            statusEl.textContent = `잘못된 숫자 입력: ${key}`;
+            return;
+        }
+        overrides[key] = val;
+    }
+    try {
+        const res = await fetch(`${API_BASE}/api/qc/policy`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ overrides })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '저장 실패');
+        statusEl.textContent = `세부 임계값 저장 완료 (활성 모드: ${data.preset})`;
+        document.getElementById('presetStatus').textContent = `현재 적용: ${data.preset}`;
+    } catch (err) {
+        statusEl.textContent = `저장 오류: ${err.message}`;
     }
 }
 
