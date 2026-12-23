@@ -25,10 +25,12 @@ services:
       - QC_LOCAL_DIAGNOSIS=${QC_LOCAL_DIAGNOSIS:-0}
       - QC_THRESHOLD=${QC_THRESHOLD:-70}
       - MAX_RETRY_COUNT=${MAX_RETRY_COUNT:-3}
+      - FLOWFORGE_MAX_CONCURRENT_MEDIA=${FLOWFORGE_MAX_CONCURRENT_MEDIA:-2}
     volumes:
       - ./data:/app/data
       - ./assets:/app/assets
       - ./outputs:/app/outputs
+      - ./config:/app/config
       - ./dist:/app/dist:ro
       - ./backend/app:/app/app
     extra_hosts:
@@ -61,6 +63,8 @@ services:
       - OUTPUT_REPORTS_DIR=/app/outputs/reports
       - QC_THRESHOLD=${QC_THRESHOLD:-70}
       - MAX_RETRY_COUNT=${MAX_RETRY_COUNT:-3}
+      - FLOWFORGE_MAX_CONCURRENT_MEDIA=${FLOWFORGE_MAX_CONCURRENT_MEDIA:-2}
+      - FLOWFORGE_WORKER_CONCURRENCY=${FLOWFORGE_WORKER_CONCURRENCY:-2}
       - HF_HOME=/app/data/models/huggingface
       - HF_HUB_DISABLE_SYMLINKS=1
       - QC_LOCAL_DIAGNOSIS=${QC_LOCAL_DIAGNOSIS:-0}
@@ -68,6 +72,7 @@ services:
       - ./data:/app/data
       - ./assets:/app/assets
       - ./outputs:/app/outputs
+      - ./config:/app/config
       - ./dist:/app/dist:ro
       - ./backend/app:/app/app
     extra_hosts:

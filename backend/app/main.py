@@ -30,6 +30,7 @@ from .worker_media import (
     transcribe_video_to_subtitles,
 )
 from .worker_qc import run_qc_check, MAX_RETRY_COUNT, persist_qc_result
+from .qc_measurements import POLICY_PRESETS, get_active_policy_info, save_policy
 from .report_generator import generate_reports
 from .db import init_db, create_job, update_job, list_jobs, get_job, enqueue_render
 from .deps_manager import get_system_dependencies, ensure_ffmpeg
@@ -656,6 +657,36 @@ def export_resolve_timeline(id: str):
         media_type="application/xml",
         headers={"Content-Disposition": f'attachment; filename="{id}_resolve.fcpxml"'},
     )
+
+
+class QCPolicyUpdateRequest(BaseModel):
+    preset: Optional[str] = None
+    overrides: Optional[Dict[str, float]] = None
+
+
+@app.get("/api/qc/presets")
+def list_qc_presets():
+    active = get_active_policy_info()
+    return {
+        "active_preset": active["preset"],
+        "presets": [
+            {"id": key, "label": val["label"], "description": val["description"], "policy": val["policy"]}
+            for key, val in POLICY_PRESETS.items()
+        ],
+    }
+
+
+@app.get("/api/qc/policy")
+def get_qc_policy():
+    return get_active_policy_info()
+
+
+@app.put("/api/qc/policy")
+def update_qc_policy(payload: QCPolicyUpdateRequest):
+    try:
+        return save_policy(preset=payload.preset, overrides=payload.overrides)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
 
 
 @app.post("/api/qc/{id}/run")

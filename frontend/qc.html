@@ -57,6 +57,13 @@
         <button class="secondary" onclick="downloadReport('html')">HTML 대시보드 (.html) 다운로드</button>
     </div>
 
+    <div class="toolbar" id="policyBar">
+        <label for="presetSelect" style="font-size:0.9rem;color:var(--muted);font-weight:600;">QC 정책 프리셋</label>
+        <select id="presetSelect" style="min-width:210px;"></select>
+        <button class="secondary" onclick="applyPreset()">프리셋 적용</button>
+        <span id="presetStatus" style="font-size:0.85rem;color:var(--muted);flex:1;min-width:180px;"></span>
+    </div>
+
     <div class="panel"><h2>실시간 작업 진행률</h2><div id="jobsList" aria-live="polite"></div></div>
     <div class="summary">
         <div>
@@ -106,6 +113,7 @@ async function init() {
         if (id === initialProj) opt.selected = true;
         sel.appendChild(opt);
     });
+    loadPresets();
     loadQC();
     let previous = {};
     FlowForgeJobs.connect(API_BASE, document.getElementById('jobsList'), jobs => {
@@ -115,6 +123,44 @@ async function init() {
             ['completed', 'needs_manual_review'].includes(current.status)) loadQC().catch(() => {});
         previous = Object.fromEntries(jobs.map(job => [job.id, job.status]));
     });
+}
+
+async function loadPresets() {
+    const sel = document.getElementById('presetSelect');
+    const statusEl = document.getElementById('presetStatus');
+    try {
+        const data = await fetch(`${API_BASE}/api/qc/presets`).then(r => r.json());
+        sel.replaceChildren();
+        for (const item of (data.presets || [])) {
+            const opt = document.createElement('option');
+            opt.value = item.id;
+            opt.textContent = item.label;
+            if (item.id === data.active_preset) opt.selected = true;
+            sel.appendChild(opt);
+        }
+        statusEl.textContent = `현재 적용: ${data.active_preset || 'default'}`;
+    } catch (_) {
+        statusEl.textContent = '프리셋 목록을 불러오지 못했습니다.';
+    }
+}
+
+async function applyPreset() {
+    const sel = document.getElementById('presetSelect');
+    const statusEl = document.getElementById('presetStatus');
+    const preset = sel.value;
+    if (!preset) return;
+    try {
+        const res = await fetch(`${API_BASE}/api/qc/policy`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ preset })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || '적용 실패');
+        statusEl.textContent = `프리셋 적용 완료: ${data.preset} (LUFS ${data.policy.target_lufs}, 선명도 ${data.policy.min_laplacian_variance})`;
+    } catch (err) {
+        statusEl.textContent = `적용 오류: ${err.message}`;
+    }
 }
 
 async function loadQC() {

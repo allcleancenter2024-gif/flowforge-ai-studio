@@ -49,6 +49,7 @@ class Job(Base):
 
     render_resolution = Column(String(16), nullable=True)
     retry_count = Column(Integer, nullable=False, default=0)
+    worker_id = Column(String(64), nullable=True)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -56,6 +57,7 @@ class Job(Base):
             "filename": self.filename,
             "render_resolution": self.render_resolution,
             "retry_count": self.retry_count,
+            "worker_id": self.worker_id,
             "status": self.status,
             "progress": self.progress,
             "llm_provider": self.llm_provider,
@@ -72,11 +74,12 @@ def init_db() -> None:
         if db_dir:
             os.makedirs(db_dir, exist_ok=True)
     Base.metadata.create_all(bind=engine)
-    # Additive migration preserves databases created by v1.2.
+    # Additive migration preserves databases created by v1.2-v1.5.
     columns = {column["name"] for column in inspect(engine).get_columns("jobs")}
     with engine.begin() as connection:
         for name, definition in (("render_resolution", "VARCHAR(16)"),
-                                 ("retry_count", "INTEGER NOT NULL DEFAULT 0")):
+                                 ("retry_count", "INTEGER NOT NULL DEFAULT 0"),
+                                 ("worker_id", "VARCHAR(64)")):
             if name not in columns:
                 connection.execute(text(f"ALTER TABLE jobs ADD COLUMN {name} {definition}"))
 
@@ -160,7 +163,7 @@ def enqueue_render(job_id: str, resolution: str) -> Dict[str, Any]:
     with SessionLocal() as db:
         count = db.query(Job).filter(Job.id == job_id, Job.status.notin_(["queued", "processing"])).update({
             Job.status: "queued", Job.progress: 0, Job.render_resolution: resolution,
-            Job.retry_count: 0, Job.error_message: None, Job.updated_at: _utcnow(),
+            Job.retry_count: 0, Job.worker_id: None, Job.error_message: None, Job.updated_at: _utcnow(),
         }, synchronize_session=False)
         if not count:
             raise ValueError("Job missing or already queued/processing")
@@ -168,23 +171,29 @@ def enqueue_render(job_id: str, resolution: str) -> Dict[str, Any]:
     return get_job(job_id)
 
 
-def claim_next_render() -> Optional[Dict[str, Any]]:
-    with SessionLocal() as db:
-        job = db.query(Job).filter(Job.status == "queued", Job.render_resolution.isnot(None)).order_by(Job.updated_at).first()
-        if job is None:
-            return None
-        job_id = job.id
-        count = db.query(Job).filter(Job.id == job_id, Job.status == "queued").update({
-            Job.status: "processing", Job.updated_at: _utcnow(),
-        }, synchronize_session=False)
-        db.commit()
-        return get_job(job_id) if count else None
+def claim_next_render(worker_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    for _ in range(5):
+        with SessionLocal() as db:
+            job = db.query(Job).filter(Job.status == "queued", Job.render_resolution.isnot(None)).order_by(Job.updated_at).first()
+            if job is None:
+                return None
+            job_id = job.id
+            count = db.query(Job).filter(Job.id == job_id, Job.status == "queued").update({
+                Job.status: "processing", Job.worker_id: worker_id, Job.updated_at: _utcnow(),
+            }, synchronize_session=False)
+            db.commit()
+            if count:
+                return get_job(job_id)
+    return None
 
 
-def recover_interrupted_renders() -> None:
-    # Caller holds the shared media slot, so no live renderer is overwritten.
+def recover_interrupted_renders(worker_id: Optional[str] = None) -> int:
     with SessionLocal() as db:
-        db.query(Job).filter(Job.status == "processing", Job.render_resolution.isnot(None)).update({
-            Job.status: "queued", Job.updated_at: _utcnow(),
+        query = db.query(Job).filter(Job.status == "processing", Job.render_resolution.isnot(None))
+        if worker_id is not None:
+            query = query.filter((Job.worker_id == worker_id) | (Job.worker_id.is_(None)))
+        count = query.update({
+            Job.status: "queued", Job.worker_id: None, Job.updated_at: _utcnow(),
         }, synchronize_session=False)
         db.commit()
+        return int(count or 0)

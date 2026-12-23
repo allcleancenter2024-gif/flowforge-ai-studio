@@ -496,32 +496,60 @@ def render_project_video(
     }
 
 
-def worker_loop():
-    from .db import init_db, claim_next_render, recover_interrupted_renders, update_job
+def _run_worker_slot(worker_id: str, stop_event):
+    from .db import claim_next_render, update_job
     from .main import _execute_render_task
     from .media_guard import media_slot
+    while not stop_event.is_set():
+        job = claim_next_render(worker_id=worker_id)
+        if not job:
+            stop_event.wait(1.0)
+            continue
+        with media_slot(lock_key=job["id"]):
+            try:
+                _execute_render_task(job["id"], job["render_resolution"])
+            except Exception as error:
+                update_job(job["id"], status="failed", progress=100, error_message=str(error))
+
+
+def worker_loop():
+    import socket
+    import threading
+    from .db import init_db, recover_interrupted_renders
+    from .media_guard import media_slot, get_max_concurrent_media
     init_db()
     with media_slot():
         recover_interrupted_renders()
-    print("FlowForge durable media worker running", flush=True)
+    try:
+        concurrency = max(1, min(get_max_concurrent_media(), int(os.getenv("FLOWFORGE_WORKER_CONCURRENCY", "2"))))
+    except (TypeError, ValueError):
+        concurrency = 1
+    host = socket.gethostname()[:24]
+    print(f"FlowForge durable media worker running (concurrency={concurrency}, host={host})", flush=True)
     heartbeat = os.path.join(os.getenv("DATA_DIR", "/app/data"), "worker.heartbeat")
+    stop_event = threading.Event()
+
     def pulse():
-        while True:
+        while not stop_event.is_set():
             with open(heartbeat, "w", encoding="utf-8") as marker:
                 marker.write(str(time.time()))
-            time.sleep(5)
-    import threading
+            scan_watch_folders()
+            stop_event.wait(5.0)
+
     threading.Thread(target=pulse, daemon=True).start()
-    while True:
-        scan_watch_folders()
-        with media_slot():
-            job = claim_next_render()
-            if job:
-                try:
-                    _execute_render_task(job["id"], job["render_resolution"])
-                except Exception as error:
-                    update_job(job["id"], status="failed", progress=100, error_message=str(error))
-        time.sleep(1)
+    threads = []
+    for idx in range(concurrency):
+        wid = f"{host}-{os.getpid()}-w{idx}"
+        t = threading.Thread(target=_run_worker_slot, args=(wid, stop_event), daemon=True, name=wid)
+        t.start()
+        threads.append(t)
+    try:
+        while not stop_event.is_set():
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        stop_event.set()
+        for t in threads:
+            t.join(timeout=5.0)
 
 
 if __name__ == "__main__":

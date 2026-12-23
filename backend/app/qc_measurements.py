@@ -15,14 +15,41 @@ DEFAULT_POLICY = {"target_lufs": -14.0, "max_true_peak_dbtp": -1.0, "silence_db"
                   "max_bad_frame_ratio": .05, "sync_tolerance_seconds": .3,
                   "min_laplacian_variance": 80.0, "min_text_contrast": 4.5}
 
+POLICY_PRESETS = {
+    "default": {
+        "label": "표준 균형 (Default)",
+        "description": "일반 유튜브·편집 영상용 기본 실측 임계값",
+        "policy": dict(DEFAULT_POLICY),
+    },
+    "youtube_vlog": {
+        "label": "유튜브 브이로그 (Vlog / 보케)",
+        "description": "아웃포커싱 배경과 자연스러운 호흡을 허용하도록 선명도·무음 기준 완화",
+        "policy": {**DEFAULT_POLICY, "min_laplacian_variance": 55.0, "silence_min_seconds": 0.55, "sync_tolerance_seconds": 0.35},
+    },
+    "lecture_slides": {
+        "label": "PPT 강연 · 화면 녹화",
+        "description": "정지 슬라이드 및 단색 화면 오탐 방지를 위해 정지 프레임·선명도·무음 기준 완화",
+        "policy": {**DEFAULT_POLICY, "min_laplacian_variance": 40.0, "max_bad_frame_ratio": 0.25, "silence_db": -40, "silence_min_seconds": 0.7},
+    },
+    "shorts_podcast": {
+        "label": "쇼츠 · 팟캐스트 (음성 중심)",
+        "description": "타이트한 무음 컷과 팟캐스트/음성 기준 라우드니스(-16 LUFS) 적용",
+        "policy": {**DEFAULT_POLICY, "target_lufs": -16.0, "silence_min_seconds": 0.35, "max_silence_ratio": 0.08, "min_text_contrast": 4.5},
+    },
+}
 
-def load_policy(policy_path=None):
-    policy = dict(DEFAULT_POLICY)
-    candidate = policy_path or os.getenv("QC_POLICY_PATH") or os.path.join(
+
+def get_policy_path(policy_path=None):
+    return policy_path or os.getenv("QC_POLICY_PATH") or os.path.join(
         os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
         "config",
         "qc_policy.json",
     )
+
+
+def load_policy(policy_path=None):
+    policy = dict(DEFAULT_POLICY)
+    candidate = get_policy_path(policy_path)
     if candidate and os.path.isfile(candidate):
         try:
             with open(candidate, encoding="utf-8") as fh:
@@ -34,6 +61,57 @@ def load_policy(policy_path=None):
         except (OSError, ValueError):
             pass
     return policy
+
+
+def _detect_preset_name(policy):
+    for name, item in POLICY_PRESETS.items():
+        if all(policy.get(k) == v for k, v in item["policy"].items()):
+            return name
+    return "custom"
+
+
+def get_active_policy_info(policy_path=None):
+    loaded = load_policy(policy_path)
+    POLICY.clear()
+    POLICY.update(loaded)
+    return {
+        "preset": _detect_preset_name(loaded),
+        "policy_path": get_policy_path(policy_path),
+        "policy": dict(loaded),
+    }
+
+
+def save_policy(preset=None, overrides=None, policy_path=None):
+    if preset is not None and preset not in POLICY_PRESETS:
+        raise ValueError(f"Unknown QC policy preset: {preset}")
+    base = dict(POLICY_PRESETS[preset]["policy"]) if preset else load_policy(policy_path)
+    if overrides:
+        if not isinstance(overrides, dict):
+            raise ValueError("overrides must be a mapping")
+        for key, value in overrides.items():
+            if key not in DEFAULT_POLICY:
+                raise ValueError(f"Unknown QC policy key: {key}")
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(float(value)):
+                raise ValueError(f"Invalid numeric value for {key}")
+            base[key] = type(DEFAULT_POLICY[key])(value)
+    target_path = get_policy_path(policy_path)
+    parent = os.path.dirname(target_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    detected = _detect_preset_name(base)
+    payload = {
+        "_comment": "FlowForge AI Studio QC policy thresholds (v1.6). Override path via QC_POLICY_PATH env var.",
+        "_preset": detected,
+        **base,
+    }
+    tmp_path = target_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    os.replace(tmp_path, target_path)
+    POLICY.clear()
+    POLICY.update(base)
+    return {"preset": detected, "policy_path": target_path, "policy": dict(base)}
 
 
 POLICY = load_policy()
