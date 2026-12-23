@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowForge AI Studio v1.8.0 — Android 앱 · Windows EXE 통합 결과보고서</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-btn[aria-selected="false"] {
+      background-color: var(--card);
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      color: var(--foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+              v1.8.0 Latest Release
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-mono border border-[var(--border)] text-[var(--success)]">
+              Android APK + Windows EXE
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]">
+              2026-12-23
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            FlowForge AI Studio v1.8.0 최종 완료 및 최적화 결과보고서
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+            Android 네이티브 설치형 앱(.apk) 신규 구현 · APK 다운로드 API/UI · 3-Job GitHub Actions(Linux 64/64 + Android APK + Windows EXE) 동시 빌드 및 Release 자동 발행 완료
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btn-copy-html" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+            HTML 전체 복사
+          </button>
+          <button id="btn-copy-md" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            Markdown 요약 복사
+          </button>
+          <button id="btn-download-html" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            HTML 다운로드
+          </button>
+        </div>
+      </div>
+
+      <div id="copy-toast" class="hidden text-xs font-medium px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--success)]"></div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>Android 네이티브 앱</span>
+          <span class="font-semibold text-[var(--success)]">초경량 15.5 KB</span>
+        </div>
+        <div class="text-2xl font-bold tabular-nums">APK 완료</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div class="h-full bg-[var(--success)] rounded-full" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">Android 7.0~15 · LAN HTTP + Tailscale HTTPS</p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>Windows 단독 실행파일</span>
+          <span class="font-semibold text-[var(--success)]">PASS</span>
+        </div>
+        <div class="text-2xl font-bold tabular-nums">143.9 MB</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div class="h-full bg-[var(--chart-1)] rounded-full" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">--check 스모크 통과 · Release v1.8.0 첨부</p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>GitHub Actions 3-Job CI</span>
+          <span class="font-semibold text-[var(--success)]">3 / 3 GREEN</span>
+        </div>
+        <div class="text-2xl font-bold tabular-nums">64 + 7</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div class="h-full bg-[var(--chart-2)] rounded-full" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">Linux pytest 64/64 · UI 계약 7/7 · APK · EXE</p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>최적화 · 배포 상태</span>
+          <span class="font-semibold text-[var(--chart-3)]">v1.8.0</span>
+        </div>
+        <div class="text-2xl font-bold tabular-nums">SW v1.8</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div class="h-full bg-[var(--chart-3)] rounded-full" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">Zero-bloat Android SDK · CI 동시 릴리스</p>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="true" data-tab="android">
+        1. Android 앱 아키텍처 · 설치
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="release">
+        2. v1.8.0 릴리스 에셋 · CI 증적
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="opt">
+        3. 최적화 내역
+      </button>
+    </nav>
+
+    <!-- TAB 1: ANDROID -->
+    <section id="tab-android" class="tab-panel space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-base font-bold">Android 네이티브 앱 주요 기능 (`com.flowforge.aistudio`)</h2>
+          <div id="android-features" class="space-y-2.5 text-xs"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-base font-bold">스마트폰 설치 및 PC 연결 가이드 (3단계)</h2>
+          <div class="space-y-2.5 text-xs">
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-[var(--primary)]">STEP 1. APK 다운로드</div>
+              <p class="text-[var(--muted-foreground)]">GitHub Release v1.8.0 또는 PC 웹 제어판의 <strong>Android 앱 (.apk) 다운로드</strong> 버튼에서 <code class="font-mono">FlowForgeAIStudio_v1.8.0.apk</code> (15.5 KB) 다운로드</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-[var(--primary)]">STEP 2. 스마트폰 설치</div>
+              <p class="text-[var(--muted-foreground)]">다운로드한 APK 탭 → "출처를 알 수 없는 앱 설치 허용" 활성화 → 설치 완료 (서명 완료되어 즉시 설치 가능)</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="font-bold text-[var(--primary)]">STEP 3. PC 서버 연결</div>
+              <p class="text-[var(--muted-foreground)]">최초 실행 시 나타나는 서버 설정 창에 PC LAN IP(<code class="font-mono">http://192.168.x.x:3100</code> 또는 <code class="font-mono">:8200</code>) 또는 Tailscale 주소 입력 → 제어판·QC·검수 플레이어 즉시 사용</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RELEASE & CI -->
+    <section id="tab-release" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">GitHub Release v1.8.0 공식 배포 에셋 (CI 실행 #51419300566)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">https://github.com/allcleancenter2024-gif/flowforge-ai-studio/releases/tag/v1.8.0</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--success)]">
+            2 / 2 Assets Uploaded
+          </span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2.5 px-2">플랫폼</th>
+                <th class="py-2.5 px-2">파일명</th>
+                <th class="py-2.5 px-2">크기</th>
+                <th class="py-2.5 px-2">SHA-256 (앞 16자리)</th>
+                <th class="py-2.5 px-2">CI 소요 시간</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr>
+                <td class="py-2.5 px-2 font-semibold text-[var(--success)]">Android 7.0+</td>
+                <td class="py-2.5 px-2 font-mono">FlowForgeAIStudio_v1.8.0.apk</td>
+                <td class="py-2.5 px-2 font-mono tabular-nums">15,852 bytes (15.5 KB)</td>
+                <td class="py-2.5 px-2 font-mono text-[var(--muted-foreground)]">be7ddcb6c2d6a1be</td>
+                <td class="py-2.5 px-2 font-mono">1m 27s ✓</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-2 font-semibold text-[var(--primary)]">Windows 10/11</td>
+                <td class="py-2.5 px-2 font-mono">FlowForgeAIStudio_v1.8.0.exe</td>
+                <td class="py-2.5 px-2 font-mono tabular-nums">150,850,340 bytes (143.9 MB)</td>
+                <td class="py-2.5 px-2 font-mono text-[var(--muted-foreground)]">bb9c790652e09f10</td>
+                <td class="py-2.5 px-2 font-mono">2m 31s ✓</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: OPTIMIZATIONS -->
+    <section id="tab-opt" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <h2 class="text-base font-bold">v1.8.0 최적화 수행 내역</h2>
+        <div id="opt-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs"></div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pt-2 pb-4">
+      FlowForge AI Studio v1.8.0 · allcleancenter2024-gif/flowforge-ai-studio · 복사 가능한 반응형 HTML 대시보드 보고서
+    </footer>
+  </div>
+
+  <script>
+    const ANDROID_FEATURES = [
+      { title: "LAN HTTP · Tailscale HTTPS 무제한 연결", desc: "usesCleartextTraffic=true 설정으로 HTTPS 인증서 없는 가정용 Wi-Fi LAN(http://192.168.x.x:3100)에서도 바로 접속" },
+      { title: "상단 네이티브 빠른 전환 바 + 서버 주소 영속화", desc: "제어판 / QC / 검수 / 서버 설정 원터치 전환 및 SharedPreferences 서버 URL 저장" },
+      { title: "네이티브 파일 선택기 (영상 · 폰트 업로드)", desc: "WebChromeClient.onShowFileChooser 연동으로 스마트폰 갤러리·파일에서 MP4/TTF 직접 업로드" },
+      { title: "네이티브 DownloadManager 연동", desc: "QC 리포트(.md/.html) 및 DaVinci Resolve .fcpxml을 스마트폰 Downloads 폴더에 직접 저장" },
+      { title: "오프라인 안내 및 화면 회전 유지", desc: "configChanges 적용으로 영상 검수 중 회전 시 재로딩 방지, 연결 오류 시 한국어 해결 가이드 제공" }
+    ];
+
+    const OPTS = [
+      { area: "초경량 Zero-Bloat Android APK (15.5 KB)", detail: "불필요한 외부 AndroidX/Compose 라이브러리 없이 순수 Android SDK(Activity + WebView + Vector Drawable)만으로 구현해 APK 크기 15.5 KB 달성" },
+      { area: "병렬 3-Job CI/CD 및 릴리스 경합 방지", detail: "Linux 테스트 통과 후 Android APK와 Windows EXE 빌드를 병렬 실행하며, gh release upload/create 폴백으로 동시 릴리스 경합 안전 처리" },
+      { area: "PWA Service Worker 캐시 v1.8 갱신", detail: "frontend/sw.js를 flowforge-shell-v1.8로 업그레이드해 신규 제어판 APK 다운로드 버튼이 구캐시 없이 즉시 반영" },
+      { area: "동적 버전 동기화 (VERSION.txt 단일 소스)", detail: "android/app/build.gradle, backend/app/version.py, ci.yml, tests가 모두 VERSION.txt를 단일 진실 소스로 참조" }
+    ];
+
+    const afEl = document.getElementById("android-features");
+    ANDROID_FEATURES.forEach(f => {
+      afEl.innerHTML += `
+        <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-semibold">${f.title}</div>
+          <p class="text-[var(--muted-foreground)]">${f.desc}</p>
+        </div>`;
+    });
+
+    const optEl = document.getElementById("opt-grid");
+    OPTS.forEach(o => {
+      optEl.innerHTML += `
+        <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+          <div class="font-bold text-sm">${o.area}</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">${o.detail}</p>
+        </div>`;
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + target));
+      });
+    });
+
+    const toastEl = document.getElementById("copy-toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 3500);
+    }
+
+    async function copyText(text, successMsg) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+          return;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (_) {
+        showToast("클립보드 자동 복사가 차단되었습니다. 'HTML 다운로드' 버튼을 이용해 주세요.");
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    document.getElementById("btn-copy-html").addEventListener("click", () => {
+      copyText("<!DOCTYPE html>\n" + document.documentElement.outerHTML, "✓ v1.8.0 전체 반응형 HTML 대시보드 소스가 복사되었습니다.");
+    });
+
+    document.getElementById("btn-copy-md").addEventListener("click", () => {
+      const md = [
+        "# FlowForge AI Studio v1.8.0 완료 보고서 (Android APK + Windows EXE)",
+        "- 릴리스: https://github.com/allcleancenter2024-gif/flowforge-ai-studio/releases/tag/v1.8.0",
+        "- Android 앱: FlowForgeAIStudio_v1.8.0.apk (15.5 KB, Android 7.0+, LAN HTTP/Tailscale HTTPS 지원)",
+        "- Windows 앱: FlowForgeAIStudio_v1.8.0.exe (143.9 MB, --check 통과)",
+        "- CI 검증: Linux pytest 64/64 + UI 계약 7/7 + Android APK + Windows EXE 3/3 GREEN"
+      ].join("\n");
+      copyText(md, "✓ Markdown 요약 보고서가 복사되었습니다.");
+    });
+
+    document.getElementById("btn-download-html").addEventListener("click", () => {
+      const blob = new Blob(["<!DOCTYPE html>\n" + document.documentElement.outerHTML], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "FlowForge_v1.8.0_Report_Dashboard.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("✓ FlowForge_v1.8.0_Report_Dashboard.html 다운로드를 시작했습니다.");
+    });
+  </script>
+</body>
+</html>
