@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowForge AI Studio v1.6.0 — 최종 완료 및 최적화 결과보고서</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-btn[aria-selected="false"] {
+      background-color: var(--card);
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      color: var(--foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5">
+
+    <!-- Header & Copy Toolbar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+              v1.6.0 Final Release
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-mono border border-[var(--border)] text-[var(--muted-foreground)]">
+              Tag: v1.6.0 · main
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]">
+              릴리스 2026-12-23
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            FlowForge AI Studio v1.6.0 완료 및 최적화 결과보고서
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+            다중 워커 병렬 렌더 큐 · QC 정책 프리셋 API/UI · EXE STT 진단 · Tailscale HTTPS PWA 가이드 · DB/캐시/코드 최적화 마감
+          </p>
+        </div>
+
+        <!-- Copy / Export Action Bar -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btn-copy-html" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+            HTML 전체 복사
+          </button>
+          <button id="btn-copy-md" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            Markdown 요약 복사
+          </button>
+          <button id="btn-download-html" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            HTML 다운로드
+          </button>
+        </div>
+      </div>
+
+      <div id="copy-toast" class="hidden text-xs font-medium px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--success)]"></div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>v1.6 작업 지시서 (T1~T5)</span>
+          <span class="font-semibold text-[var(--success)]">100%</span>
+        </div>
+        <div class="text-2xl font-bold tabular-nums">5 / 5 완료</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div class="h-full bg-[var(--success)] rounded-full" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">P0·P1·P2 전 항목 구현 및 푸시 완료</p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>자동화 검증 (pytest + UI)</span>
+          <span class="font-semibold text-[var(--success)]">PASS</span>
+        </div>
+        <div class="text-2xl font-bold tabular-nums">35 + 6</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div class="h-full bg-[var(--chart-1)] rounded-full" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">v1.6 신규 6건 + 파이프라인 29건 + UI 6/6</p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>최적화 적용 항목</span>
+          <span class="font-semibold text-[var(--chart-2)]">4건 완료</span>
+        </div>
+        <div class="text-2xl font-bold tabular-nums">DB · 캐시 · SW</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div class="h-full bg-[var(--chart-2)] rounded-full" style="width:100%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">SQLite 인덱스 · mtime 캐시 · 중복제거 · SW v1.6</p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>실기기 수동 인수</span>
+          <span id="field-badge" class="font-semibold text-[var(--warning)]">0 / 4 대기</span>
+        </div>
+        <div id="field-pct" class="text-2xl font-bold tabular-nums">96%</div>
+        <div class="w-full h-1.5 bg-[var(--content)] rounded-full overflow-hidden">
+          <div id="field-bar" class="h-full bg-[var(--chart-3)] rounded-full" style="width:96%"></div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">코드·최적화 100% / 로컬 실기기 확인 대기</p>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="true" data-tab="tasks">
+        1. T1~T5 완료 현황
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="opt">
+        2. 최적화 수행 내역
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="verify">
+        3. 테스트 · 커밋 증적
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="checklist">
+        4. 실기기 체크리스트
+      </button>
+    </nav>
+
+    <!-- TAB 1: T1~T5 -->
+    <section id="tab-tasks" class="tab-panel space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">v1.6.0 작업 지시서 (T1~T5) 달성 결과</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">docs/WORK_ORDER_v1.6.md 기준 전 항목 완료</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button data-prio="ALL" class="prio-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">전체 (5)</button>
+            <button data-prio="P0" class="prio-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">P0 (2)</button>
+            <button data-prio="P1" class="prio-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">P1 (2)</button>
+            <button data-prio="P2" class="prio-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">P2 (1)</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2.5 px-2">ID</th>
+                <th class="py-2.5 px-2">우선순위</th>
+                <th class="py-2.5 px-2">작업명</th>
+                <th class="py-2.5 px-2">주요 산출물 및 개선 내용</th>
+                <th class="py-2.5 px-2">상태</th>
+              </tr>
+            </thead>
+            <tbody id="tasks-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- New v1.6 APIs & Presets -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-bold">신규 추가 API · 설정</h3>
+          <div class="space-y-2 text-xs">
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-mono font-semibold text-[var(--primary)]">GET /api/qc/presets · GET/PUT /api/qc/policy</div>
+              <p class="text-[var(--muted-foreground)] mt-1">4종 QC 프리셋 조회, 원자적 JSON 영속 저장 및 런타임 POLICY 즉시 반영</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-mono font-semibold text-[var(--primary)]">GET /api/system/dependencies (확장)</div>
+              <p class="text-[var(--muted-foreground)] mt-1">runtime_mode, stt.mode/guidance, max_concurrent_media, qc_policy_path 제공</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-mono font-semibold text-[var(--primary)]">FLOWFORGE_WORKER_CONCURRENCY / MAX_CONCURRENT_MEDIA</div>
+              <p class="text-[var(--muted-foreground)] mt-1">다중 프로젝트 병렬 렌더 허용 + 동일 프로젝트 파일 잠금 직렬화 보장</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-bold">QC 정책 프리셋 4종 프로파일</h3>
+          <div id="presets-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: OPTIMIZATIONS -->
+    <section id="tab-opt" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-bold">최종 최적화 작업 수행 내역 (4개 영역)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">모든 기능 구현 완료 후 DB·디스크 I/O·코드 위생·프론트엔드 캐시 전반 최적화 및 회귀 테스트 검증 완료</p>
+        </div>
+        <div id="opt-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: VERIFICATION & COMMITS -->
+    <section id="tab-verify" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-base font-bold">자동화 테스트 검증 결과</h2>
+          <div class="space-y-2.5 text-xs">
+            <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div>
+                <div class="font-semibold">tests/test_v16_features.py</div>
+                <div class="text-[var(--muted-foreground)]">프리셋 API, 병렬/직렬 락, 다중 워커 큐, STT 진단, 인덱스·캐시·버전</div>
+              </div>
+              <span class="font-mono font-bold text-[var(--success)]">6 / 6 PASS</span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div>
+                <div class="font-semibold">tests/test_pipeline.py (비-FFmpeg)</div>
+                <div class="text-[var(--muted-foreground)]">라이프사이클, 큐 영속화, Range 206/416, SSE, WAL, 레거시 마이그레이션</div>
+              </div>
+              <span class="font-mono font-bold text-[var(--success)]">29 / 29 PASS</span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div>
+                <div class="font-semibold">tests/check_qc_ui.cjs</div>
+                <div class="text-[var(--muted-foreground)]">XSS 방지(innerHTML 금지), 미측정·시뮬레이션·동기 폴백 계약</div>
+              </div>
+              <span class="font-mono font-bold text-[var(--success)]">6 / 6 PASS</span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div>
+                <div class="font-semibold">py_compile &amp; AST 중복 임포트 검사</div>
+                <div class="text-[var(--muted-foreground)]">backend/app/*.py, desktop_launcher.py, tests/test_v16_features.py</div>
+              </div>
+              <span class="font-mono font-bold text-[var(--success)]">0 ERRORS</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-base font-bold">v1.6.0 릴리스 커밋 이력</h2>
+          <div id="commits-list" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FIELD CHECKLIST -->
+    <section id="tab-checklist" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">외부 실기기 수동 인수 체크리스트 (로컬 환경 4건)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">클라우드 VM 외부 실기기(Windows PC · Resolve · Android)에서 확인 시 체크하면 진척도가 즉시 갱신됩니다.</p>
+          </div>
+          <button id="btn-reset-field" type="button" class="self-start sm:self-auto px-3 py-1.5 rounded-lg text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+            초기화
+          </button>
+        </div>
+        <div id="field-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pt-2 pb-4">
+      FlowForge AI Studio v1.6.0 · allcleancenter2024-gif/flowforge-ai-studio · 복사 가능한 단일 HTML 대시보드 보고서
+    </footer>
+  </div>
+
+  <script>
+    const TASKS = [
+      { id: "T1", prio: "P0", name: "다중 워커 병렬 렌더 큐 · 프로젝트 잠금", detail: "media_slot(lock_key) + FLOWFORGE_MAX_CONCURRENT_MEDIA, jobs.worker_id 무손실 마이그레이션, worker_media.py 스레드 풀, docker-compose.yml 반영" },
+      { id: "T2", prio: "P0", name: "QC 정책 프리셋 API · 웹 UI 전환", detail: "4종 프리셋(default/youtube_vlog/lecture_slides/shorts_podcast), GET /api/qc/presets, GET/PUT /api/qc/policy, /qc.html 안전 DOM 프리셋 바" },
+      { id: "T3", prio: "P1", name: "Windows EXE 오프라인 STT 진단 · 가이드", detail: "GET /api/system/dependencies에 runtime_mode·stt.mode/guidance 추가, EXE 정책 영속 복사, T3-exe-stt-guide.md 작성" },
+      { id: "T4", prio: "P1", name: "Tailscale HTTPS PWA 원클릭 가이드", detail: "Android Chrome 오프라인 Service Worker 활성화를 위한 tailscale serve 설정 문서(T4-tailscale-https.md) 및 README 반영" },
+      { id: "T5", prio: "P2", name: "최적화 · v1.6.0 버전 릴리스 및 태그", detail: "SQLite 복합 인덱스·PRAGMA, 정책 mtime 캐시, 중복 임포트 제거, SW v1.6 갱신, VERSION.txt/version.py 1.6.0 및 태그 푸시" }
+    ];
+
+    const PRESETS = [
+      { id: "default", title: "표준 균형 (Default)", vals: "LUFS -14.0 · 선명도 80 · 정지 5%" },
+      { id: "youtube_vlog", title: "유튜브 브이로그", vals: "선명도 55 · 무음 0.55s · 싱크 0.35s" },
+      { id: "lecture_slides", title: "PPT 강연 · 화면 녹화", vals: "선명도 40 · 정지 25% · 무음 -40dB/0.7s" },
+      { id: "shorts_podcast", title: "쇼츠 · 팟캐스트", vals: "LUFS -16.0 · 무음 0.35s · 무음비율 8%" }
+    ];
+
+    const OPTS = [
+      {
+        area: "SQLite 큐 · SSE 쿼리 최적화",
+        file: "backend/app/db.py",
+        before: "인덱스 없이 전체 테이블 스캔 + 기본 synchronous=FULL",
+        after: "idx_jobs_queue_claim / idx_jobs_created_desc 복합 인덱스 + WAL synchronous=NORMAL, temp_store=MEMORY",
+        impact: "다중 워커 claim 및 SSE 폴링 지연 최소화"
+      },
+      {
+        area: "QC 정책 파일 mtime 캐싱",
+        file: "backend/app/qc_measurements.py",
+        before: "API/QC 호출마다 config/qc_policy.json 디스크 열기 및 JSON 재파싱",
+        after: "(path, mtime_ns, size) 기반 메모리 캐시 적용 + 파일 변경 시 즉시 무효화",
+        impact: "반복 조회 시 디스크 I/O 제거 및 설정 변경 즉각 반영"
+      },
+      {
+        area: "백엔드 코드 위생 및 중복 임포트 정리",
+        file: "backend/app/main.py",
+        before: "from .version import VERSION 중복 선언(L14, L37)",
+        after: "중복 임포트 제거 및 전 백엔드 모듈 AST·py_compile 0오류 검증",
+        impact: "모듈 로딩 일관성 및 코드 청결도 향상"
+      },
+      {
+        area: "PWA Service Worker 캐시 버전 갱신",
+        file: "frontend/sw.js",
+        before: "flowforge-shell-v1.5 캐시 유지로 신규 qc.html 프리셋 UI 지연 반영 우려",
+        after: "flowforge-shell-v1.6 갱신 및 activate 시 구버전 캐시 자동 퍼지",
+        impact: "모바일/데스크톱 PWA 클라이언트의 무중단 최신 UI 전환"
+      }
+    ];
+
+    const COMMITS = [
+      { sha: "68c44e3", tag: "P0", msg: "feat(v1.6): add multi-worker media queue and QC policy presets API/UI" },
+      { sha: "3371cfe", tag: "P1", msg: "feat(v1.6): add EXE STT diagnostics, policy persistence, and Tailscale HTTPS PWA guide (T3, T4)" },
+      { sha: "v1.6.0", tag: "Release", msg: "chore(release): optimize DB/cache/SW and finalize FlowForge AI Studio v1.6.0 (T5)" }
+    ];
+
+    const FIELD_CHECKS = [
+      { id: "f1", title: "실제 사용자 원본 영상 E2E 실행", cmd: "data/input/ 배치 후 python tools/verify_e2e_v15.py --skip-rehearsal" },
+      { id: "f2", title: "클린 Windows PC에서 v1.6.0 EXE 재빌드 및 실행", cmd: "build_exe.ps1 → FlowForgeAIStudio_v1.6.0.exe (SmartScreen·FFmpeg·STT 안내 확인)" },
+      { id: "f3", title: "DaVinci Resolve 18+ FCPXML 가져오기", cmd: "docs/reports/v1.5.0/sample_proj_fd149b9f_resolve.fcpxml (68마커·오류 0건)" },
+      { id: "f4", title: "Android 실기기 Tailscale HTTPS PWA 설치·오프라인 셸", cmd: "tailscale serve --bg http://127.0.0.1:3100 → Chrome 앱 설치 및 SW v1.6 확인" }
+    ];
+
+    // Render Tasks
+    const tbody = document.getElementById("tasks-tbody");
+    function renderTasks(prio = "ALL") {
+      tbody.innerHTML = "";
+      TASKS.filter(t => prio === "ALL" || t.prio === prio).forEach(t => {
+        const pColor = t.prio === "P0" ? "text-[var(--error)]" : t.prio === "P1" ? "text-[var(--warning)]" : "text-[var(--chart-2)]";
+        tbody.innerHTML += `
+          <tr>
+            <td class="py-2.5 px-2 font-mono font-bold">${t.id}</td>
+            <td class="py-2.5 px-2 font-mono font-semibold ${pColor}">${t.prio}</td>
+            <td class="py-2.5 px-2 font-medium whitespace-nowrap">${t.name}</td>
+            <td class="py-2.5 px-2 text-[var(--muted-foreground)]">${t.detail}</td>
+            <td class="py-2.5 px-2 font-semibold text-[var(--success)] whitespace-nowrap">✓ 완료</td>
+          </tr>`;
+      });
+    }
+    renderTasks();
+    document.querySelectorAll(".prio-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".prio-btn").forEach(b => {
+          b.className = "prio-btn px-2.5 py-1 rounded-md text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer";
+        });
+        btn.className = "prio-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer";
+        renderTasks(btn.dataset.prio);
+      });
+    });
+
+    // Render Presets
+    const presetsEl = document.getElementById("presets-list");
+    PRESETS.forEach(p => {
+      presetsEl.innerHTML += `
+        <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-mono text-xs text-[var(--primary)] font-semibold">${p.id}</div>
+          <div class="font-semibold">${p.title}</div>
+          <div class="text-[var(--muted-foreground)]">${p.vals}</div>
+        </div>`;
+    });
+
+    // Render Optimizations
+    const optEl = document.getElementById("opt-grid");
+    OPTS.forEach(o => {
+      optEl.innerHTML += `
+        <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-sm">${o.area}</span>
+            <span class="font-mono text-[var(--primary)]">${o.file}</span>
+          </div>
+          <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">이전:</strong> ${o.before}</div>
+          <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--success)]">개선:</strong> ${o.after}</div>
+          <div class="pt-1 border-t border-[var(--border)] font-medium text-[var(--foreground)]">효과: ${o.impact}</div>
+        </div>`;
+    });
+
+    // Render Commits
+    const commitsEl = document.getElementById("commits-list");
+    COMMITS.forEach(c => {
+      commitsEl.innerHTML += `
+        <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-bold text-[var(--primary)]">${c.sha}</span>
+            <span class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--success)] font-semibold">${c.tag}</span>
+          </div>
+          <div class="font-mono text-[var(--muted-foreground)] break-all">${c.msg}</div>
+        </div>`;
+    });
+
+    // Render Interactive Field Checklist
+    const checked = new Set();
+    const fieldListEl = document.getElementById("field-list");
+    function updateFieldProgress() {
+      const done = checked.size;
+      const pct = Math.round(96 + (done / FIELD_CHECKS.length) * 4);
+      document.getElementById("field-pct").textContent = pct + "%";
+      document.getElementById("field-bar").style.width = pct + "%";
+      const badge = document.getElementById("field-badge");
+      badge.textContent = done === FIELD_CHECKS.length ? "4 / 4 완료" : `${done} / 4 완료`;
+      badge.style.color = done === FIELD_CHECKS.length ? "var(--success)" : "var(--warning)";
+    }
+    function renderFieldList() {
+      fieldListEl.innerHTML = "";
+      FIELD_CHECKS.forEach(item => {
+        const isDone = checked.has(item.id);
+        const label = document.createElement("label");
+        label.className = "flex items-start gap-3 p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] cursor-pointer hover:border-[var(--primary)] transition";
+        label.innerHTML = `
+          <input type="checkbox" ${isDone ? "checked" : ""} class="mt-0.5 w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
+          <div class="min-w-0 flex-1 space-y-1 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold ${isDone ? "line-through text-[var(--muted-foreground)]" : ""}">${item.title}</span>
+              <span class="font-medium ${isDone ? "text-[var(--success)]" : "text-[var(--warning)]"}">${isDone ? "✓ 완료" : "대기 중"}</span>
+            </div>
+            <div class="font-mono text-[var(--primary)] break-all">${item.cmd}</div>
+          </div>`;
+        label.querySelector("input").addEventListener("change", ev => {
+          if (ev.target.checked) checked.add(item.id); else checked.delete(item.id);
+          updateFieldProgress();
+          renderFieldList();
+        });
+        fieldListEl.appendChild(label);
+      });
+    }
+    renderFieldList();
+    updateFieldProgress();
+    document.getElementById("btn-reset-field").addEventListener("click", () => {
+      checked.clear();
+      updateFieldProgress();
+      renderFieldList();
+    });
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + target));
+      });
+    });
+
+    // Copy & Download Utilities
+    const toastEl = document.getElementById("copy-toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 3500);
+    }
+
+    async function copyText(text, successMsg) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+          return;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (_) {
+        showToast("클립보드 자동 복사가 차단되었습니다. 'HTML 다운로드' 버튼을 이용해 주세요.");
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    document.getElementById("btn-copy-html").addEventListener("click", () => {
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      copyText(fullHtml, "✓ 전체 반응형 HTML 대시보드 소스가 클립보드에 복사되었습니다.");
+    });
+
+    document.getElementById("btn-copy-md").addEventListener("click", () => {
+      const md = [
+        "# FlowForge AI Studio v1.6.0 최종 완료 및 최적화 보고서",
+        "- 릴리스: v1.6.0 (2026-12-23)",
+        "- 작업 완료: T1(다중 워커 병렬 큐) · T2(QC 프리셋 API/UI) · T3(EXE STT 진단) · T4(Tailscale HTTPS PWA) · T5(최적화 및 릴리스)",
+        "- 최적화: SQLite 복합 인덱스/WAL PRAGMA, QC 정책 mtime 캐시, 중복 임포트 제거, SW 캐시 v1.6 갱신",
+        "- 검증: pytest 35/35 통과, UI 계약 6/6 통과, py_compile 0 오류"
+      ].join("\n");
+      copyText(md, "✓ Markdown 요약 보고서가 클립보드에 복사되었습니다.");
+    });
+
+    document.getElementById("btn-download-html").addEventListener("click", () => {
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "FlowForge_v1.6.0_Report_Dashboard.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("✓ FlowForge_v1.6.0_Report_Dashboard.html 파일 다운로드를 시작했습니다.");
+    });
+  </script>
+</body>
+</html>

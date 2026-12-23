@@ -166,3 +166,28 @@ def test_system_dependencies_stt_and_runtime_diagnostics(client, monkeypatch):
     assert frozen_info["stt"]["installed"] is False
     assert frozen_info["stt"]["mode"] == "exe_external_required"
     assert "Docker" in frozen_info["stt"]["guidance"]
+
+
+def test_v16_optimizations_indexes_cache_and_version(client, tmp_path, monkeypatch):
+    from sqlalchemy import text
+    from app import db as db_mod
+    from app import qc_measurements
+
+    health = client.get("/health").json()
+    assert health["version"] == "1.6.0"
+
+    with db_mod.engine.connect() as conn:
+        indexes = {row[0] for row in conn.execute(text("SELECT name FROM sqlite_master WHERE type='index'")).fetchall()}
+    assert "idx_jobs_queue_claim" in indexes
+    assert "idx_jobs_created_desc" in indexes
+
+    policy_file = tmp_path / "cached_policy.json"
+    qc_measurements.save_policy(preset="youtube_vlog", policy_path=str(policy_file))
+    p1 = qc_measurements.load_policy(str(policy_file))
+    p2 = qc_measurements.load_policy(str(policy_file))
+    assert p1 == p2
+    assert p1["min_laplacian_variance"] == 55.0
+
+    qc_measurements.save_policy(preset="default", policy_path=str(policy_file))
+    p3 = qc_measurements.load_policy(str(policy_file))
+    assert p3["min_laplacian_variance"] == 80.0

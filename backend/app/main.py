@@ -34,7 +34,6 @@ from .qc_measurements import POLICY_PRESETS, get_active_policy_info, save_policy
 from .report_generator import generate_reports
 from .db import init_db, create_job, update_job, list_jobs, get_job, enqueue_render
 from .deps_manager import get_system_dependencies, ensure_ffmpeg
-from .version import VERSION
 
 
 @asynccontextmanager

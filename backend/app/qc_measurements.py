@@ -47,20 +47,30 @@ def get_policy_path(policy_path=None):
     )
 
 
+_POLICY_CACHE = {"key": None, "policy": None}
+
+
 def load_policy(policy_path=None):
-    policy = dict(DEFAULT_POLICY)
     candidate = get_policy_path(policy_path)
     if candidate and os.path.isfile(candidate):
         try:
+            st = os.stat(candidate)
+            cache_key = (candidate, st.st_mtime_ns, st.st_size)
+            if _POLICY_CACHE["key"] == cache_key and _POLICY_CACHE["policy"] is not None:
+                return dict(_POLICY_CACHE["policy"])
+            policy = dict(DEFAULT_POLICY)
             with open(candidate, encoding="utf-8") as fh:
                 overrides = json.load(fh)
             if isinstance(overrides, dict):
                 for key, default_val in DEFAULT_POLICY.items():
                     if key in overrides and isinstance(overrides[key], (int, float)) and not isinstance(overrides[key], bool):
                         policy[key] = type(default_val)(overrides[key])
+            _POLICY_CACHE["key"] = cache_key
+            _POLICY_CACHE["policy"] = dict(policy)
+            return policy
         except (OSError, ValueError):
             pass
-    return policy
+    return dict(DEFAULT_POLICY)
 
 
 def _detect_preset_name(policy):

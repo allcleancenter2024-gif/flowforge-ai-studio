@@ -25,6 +25,8 @@ if DATABASE_URL.startswith("sqlite"):
     def _set_sqlite_pragma(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA journal_mode=WAL;")
+        cursor.execute("PRAGMA synchronous=NORMAL;")
+        cursor.execute("PRAGMA temp_store=MEMORY;")
         cursor.execute("PRAGMA busy_timeout=30000;")
         cursor.close()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
@@ -82,6 +84,8 @@ def init_db() -> None:
                                  ("worker_id", "VARCHAR(64)")):
             if name not in columns:
                 connection.execute(text(f"ALTER TABLE jobs ADD COLUMN {name} {definition}"))
+        connection.execute(text("CREATE INDEX IF NOT EXISTS idx_jobs_queue_claim ON jobs (status, render_resolution, updated_at)"))
+        connection.execute(text("CREATE INDEX IF NOT EXISTS idx_jobs_created_desc ON jobs (created_at DESC)"))
 
 
 def create_job(
