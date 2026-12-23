@@ -90,7 +90,7 @@ def test_v17_sqlite_query_plan_uses_composite_index(client):
     from app import db as db_mod
     from app.version import VERSION
 
-    assert client.get("/health").json()["version"] == VERSION == "1.7.0"
+    assert client.get("/health").json()["version"] == VERSION
     with db_mod.engine.connect() as conn:
         plan_rows = conn.execute(
             text("EXPLAIN QUERY PLAN SELECT id FROM jobs WHERE status = 'queued' AND render_resolution IS NOT NULL ORDER BY updated_at")

@@ -828,3 +828,19 @@ def api_download_exe():
         media_type="application/octet-stream",
         filename=deps["exe_filename"],
     )
+
+
+@app.get("/api/system/download-apk")
+def api_download_apk():
+    deps = get_system_dependencies()
+    apk_path = deps.get("apk_path")
+    if not apk_path or not os.path.exists(apk_path):
+        raise HTTPException(
+            status_code=404,
+            detail=f"{deps['apk_filename']} 파일이 아직 빌드되지 않았습니다. GitHub Releases 또는 android/ Gradle 빌드를 이용하세요.",
+        )
+    return FileResponse(
+        apk_path,
+        media_type="application/vnd.android.package-archive",
+        filename=deps["apk_filename"],
+    )

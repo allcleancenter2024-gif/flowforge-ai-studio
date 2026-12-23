@@ -116,3 +116,57 @@ jobs:
             }
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  android-apk-build:
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: backend-and-ui-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build installable Android APK
+        run: |
+          gradle -p android assembleRelease --no-daemon
+          VER=$(tr -d '\r\n' < VERSION.txt)
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/FlowForgeAIStudio_v${VER}.apk"
+          ls -lh "dist/FlowForgeAIStudio_v${VER}.apk"
+          unzip -t "dist/FlowForgeAIStudio_v${VER}.apk" > /dev/null
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlowForgeAIStudio-Android-APK
+          path: dist/FlowForgeAIStudio_v*.apk
+
+      - name: Publish or update GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(tr -d '\r\n' < VERSION.txt)
+          TAG="v${VER}"
+          APK="dist/FlowForgeAIStudio_v${VER}.apk"
+          NOTES="docs/reports/${TAG}/completion.md"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            if [ -f "$NOTES" ]; then
+              gh release create "$TAG" "$APK" --title "FlowForge AI Studio $TAG" --notes-file "$NOTES" --latest || gh release upload "$TAG" "$APK" --clobber
+            else
+              gh release create "$TAG" "$APK" --title "FlowForge AI Studio $TAG" --generate-notes --latest || gh release upload "$TAG" "$APK" --clobber
+            fi
+          fi

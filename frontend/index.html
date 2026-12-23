@@ -54,12 +54,13 @@
 
     <div class="card" id="depsCard" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;">
         <div>
-            <strong>시스템 의존성 & Windows 독립 실행 파일 (v1.4.0)</strong>
+            <strong>시스템 의존성 · Windows EXE &amp; Android 앱 (.apk)</strong>
             <div id="depsDetail" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;">의존성 상태 확인 중...</div>
         </div>
         <div class="row">
             <button class="secondary" onclick="installFFmpeg()">FFmpeg 점검 / 자동 설치</button>
-            <button onclick="downloadExe()">Windows 실행 파일 (.exe) 다운로드</button>
+            <button onclick="downloadExe()">Windows (.exe) 다운로드</button>
+            <button class="secondary" onclick="downloadApk()">Android 앱 (.apk) 다운로드</button>
         </div>
     </div>
 
@@ -258,6 +259,10 @@ async function installFFmpeg() {
 
 function downloadExe() {
     window.open(`${API_BASE}/api/system/download-exe`, '_blank');
+}
+
+function downloadApk() {
+    window.open(`${API_BASE}/api/system/download-apk`, '_blank');
 }
 
 async function refreshProjects() {

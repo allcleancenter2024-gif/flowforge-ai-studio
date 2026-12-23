@@ -136,6 +136,13 @@ def get_system_dependencies(base_dir: Optional[Path] = None) -> Dict[str, Any]:
     ]
     exe_path = next((p for p in exe_candidates if p.exists()), None)
 
+    apk_name = f"FlowForgeAIStudio_v{VERSION}.apk"
+    apk_candidates = [
+        (base_dir / "dist" / apk_name) if base_dir else Path("dist") / apk_name,
+        Path.cwd() / "dist" / apk_name,
+    ]
+    apk_path = next((p for p in apk_candidates if p.exists()), None)
+
     has_whisper = False
     try:
         import faster_whisper  # noqa: F401
@@ -167,6 +174,9 @@ def get_system_dependencies(base_dir: Optional[Path] = None) -> Dict[str, Any]:
         "exe_filename": exe_name,
         "exe_available": exe_path is not None,
         "exe_path": str(exe_path) if exe_path else None,
+        "apk_filename": apk_name,
+        "apk_available": apk_path is not None,
+        "apk_path": str(apk_path) if apk_path else None,
         "ffmpeg": ff,
         "faster_whisper_installed": has_whisper,
         "stt": {

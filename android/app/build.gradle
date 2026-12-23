@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+def versionFile = file("../../VERSION.txt")
+def appVersion = versionFile.exists() ? versionFile.text.trim() : "1.8.0"
+
+android {
+    namespace 'com.flowforge.aistudio'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.flowforge.aistudio"
+        minSdk 24
+        targetSdk 34
+        versionCode 180
+        versionName appVersion
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Debug-signed release APK so users can sideload directly on Android devices.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+}
