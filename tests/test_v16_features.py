@@ -143,3 +143,26 @@ def test_db_multi_worker_claim_and_scoped_recovery(client):
 
     db_mod.recover_interrupted_renders()
     assert db_mod.get_job(claimed_2["id"])["status"] == "queued"
+
+
+def test_system_dependencies_stt_and_runtime_diagnostics(client, monkeypatch):
+    import sys
+    from app import deps_manager
+
+    res = client.get("/api/system/dependencies")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["runtime_mode"] == "python_or_docker"
+    assert "stt" in data
+    assert data["stt"]["mode"] in ("local_faster_whisper", "not_installed")
+    assert isinstance(data["stt"]["guidance"], str) and len(data["stt"]["guidance"]) > 0
+    assert data["max_concurrent_media"] >= 1
+    assert data["qc_policy_path"].endswith("qc_policy.json")
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setitem(sys.modules, "faster_whisper", None)
+    frozen_info = deps_manager.get_system_dependencies()
+    assert frozen_info["runtime_mode"] == "standalone_exe"
+    assert frozen_info["stt"]["installed"] is False
+    assert frozen_info["stt"]["mode"] == "exe_external_required"
+    assert "Docker" in frozen_info["stt"]["guidance"]

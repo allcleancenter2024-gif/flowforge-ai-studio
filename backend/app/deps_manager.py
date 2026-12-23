@@ -124,6 +124,10 @@ def ensure_ffmpeg(base_dir: Optional[Path] = None, auto_install: bool = True) ->
 
 
 def get_system_dependencies(base_dir: Optional[Path] = None) -> Dict[str, Any]:
+    import sys
+    from .media_guard import get_max_concurrent_media
+    from .qc_measurements import get_policy_path
+
     ff = find_ffmpeg(base_dir)
     exe_name = f"FlowForgeAIStudio_v{VERSION}.exe"
     exe_candidates = [
@@ -139,11 +143,37 @@ def get_system_dependencies(base_dir: Optional[Path] = None) -> Dict[str, Any]:
     except Exception:
         pass
 
+    is_frozen = bool(getattr(sys, "frozen", False))
+    if has_whisper:
+        stt_mode = "local_faster_whisper"
+        stt_guidance = "로컬 faster-whisper 오프라인 음성 인식(STT)이 정상 활성화되어 있습니다."
+    elif is_frozen:
+        stt_mode = "exe_external_required"
+        stt_guidance = (
+            "단독 Windows EXE에는 용량 최적화를 위해 faster-whisper가 기본 번들되지 않았습니다. "
+            "오프라인 STT가 필요하면 Docker Compose(docker compose up -d)로 실행하거나 "
+            "Python 환경에서 `pip install faster-whisper` 후 서버를 구동하세요."
+        )
+    else:
+        stt_mode = "not_installed"
+        stt_guidance = (
+            "현재 Python 환경에 faster-whisper가 설치되어 있지 않습니다. "
+            "`pip install faster-whisper` 또는 Docker Compose 환경에서 STT를 사용할 수 있습니다."
+        )
+
     return {
         "version": VERSION,
+        "runtime_mode": "standalone_exe" if is_frozen else "python_or_docker",
         "exe_filename": exe_name,
         "exe_available": exe_path is not None,
         "exe_path": str(exe_path) if exe_path else None,
         "ffmpeg": ff,
         "faster_whisper_installed": has_whisper,
+        "stt": {
+            "installed": has_whisper,
+            "mode": stt_mode,
+            "guidance": stt_guidance,
+        },
+        "max_concurrent_media": get_max_concurrent_media(),
+        "qc_policy_path": get_policy_path(),
     }

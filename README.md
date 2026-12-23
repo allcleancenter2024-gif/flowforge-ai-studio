@@ -97,3 +97,12 @@ JUnit 결과를 포함해 전체 테스트를 기록한 뒤 `python tools/report
 - **모델 캐시 호환:** `docker-compose.yml`에 `HF_HUB_DISABLE_SYMLINKS=1`을 적용해 Docker(Linux)와 Windows 간 HuggingFace 캐시 심볼릭 링크 충돌을 방지한다.
 - **백업·복구 및 상세 운영 절차:** [운영 한계 및 백업·복구 가이드](docs/reports/v1.5.0/05-operations.md) 참고.
 - **v1.5 E2E 재검증:** `data/input/`에 원본 영상을 넣고 `python tools/verify_e2e_v15.py --skip-rehearsal`로 실행한다.
+
+## v1.6 진행 현황 (다중 워커 · QC 프리셋 · 배포 가이드)
+
+- **다중 워커 병렬 렌더 큐 (T1):** `FLOWFORGE_WORKER_CONCURRENCY` 및 `FLOWFORGE_MAX_CONCURRENT_MEDIA` 환경변수로 서로 다른 프로젝트의 동시 렌더링을 지원하며, 동일 프로젝트는 프로젝트별 파일 잠금과 `HTTP 409`로 직렬 보호한다.
+- **QC 정책 프리셋 API · UI (T2):** `GET /api/qc/presets`, `GET/PUT /api/qc/policy` 및 `/qc.html` 프리셋 선택기(`default`, `youtube_vlog`, `lecture_slides`, `shorts_podcast`)로 `config/qc_policy.json`을 즉시 전환·저장할 수 있다.
+- **Windows EXE STT 진단 · SmartScreen 가이드 (T3):** `GET /api/system/dependencies`의 `stt.mode`/`stt.guidance` 및 [EXE STT·SmartScreen 가이드](docs/reports/v1.6.0/T3-exe-stt-guide.md) 참고.
+- **Android HTTPS PWA 가이드 (T4):** [Tailscale HTTPS PWA 설정 가이드](docs/reports/v1.6.0/T4-tailscale-https.md) 참고.
+- **작업 지시서:** [WORK_ORDER_v1.6.md](docs/WORK_ORDER_v1.6.md)
+

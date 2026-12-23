@@ -55,6 +55,12 @@ def _configure_environment(exe_dir: Path, bundle_dir: Path) -> Path:
     os.environ.setdefault("LM_STUDIO_API_BASE", "http://127.0.0.1:12345/v1")
     local_policy = exe_dir / "config" / "qc_policy.json"
     bundled_policy = bundle_dir / "config" / "qc_policy.json"
+    if not local_policy.exists() and bundled_policy.exists():
+        try:
+            local_policy.parent.mkdir(parents=True, exist_ok=True)
+            local_policy.write_bytes(bundled_policy.read_bytes())
+        except OSError:
+            pass
     if local_policy.exists():
         os.environ.setdefault("QC_POLICY_PATH", str(local_policy))
     elif bundled_policy.exists():
@@ -94,15 +100,20 @@ def main():
     from fastapi.staticfiles import StaticFiles
     import uvicorn
     from app.main import app
-    from app.deps_manager import ensure_ffmpeg
+    from app.deps_manager import ensure_ffmpeg, get_system_dependencies
     from app.version import VERSION
 
     if frontend_dir.exists():
         app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")
 
     ff_status = ensure_ffmpeg(exe_dir, auto_install=not args.check)
+    deps = get_system_dependencies(exe_dir)
+    stt_info = deps.get("stt") or {}
     if args.check:
-        print(f"FlowForge AI Studio v{VERSION} standalone check OK (ffmpeg={ff_status['installed']}, frontend={frontend_dir})")
+        print(
+            f"FlowForge AI Studio v{VERSION} standalone check OK "
+            f"(ffmpeg={ff_status['installed']}, stt={stt_info.get('mode')}, frontend={frontend_dir})"
+        )
         return
 
     local_url = f"http://127.0.0.1:{args.port}/"
@@ -120,6 +131,9 @@ def main():
         print(f"  실패 원인 분석   : {analysis.get('cause', '알 수 없음')}")
         for step in analysis.get("guide", []):
             print(f"    {step}")
+    print(f"  오프라인 STT     : {stt_info.get('mode', 'unknown')}")
+    if not stt_info.get("installed"):
+        print(f"    안내: {stt_info.get('guidance', '')}")
     print("=" * 60)
 
     if not args.no_browser:
