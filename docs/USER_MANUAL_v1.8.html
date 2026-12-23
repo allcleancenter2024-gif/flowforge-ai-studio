@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowForge AI Studio v1.8.0 — 종합 사용 설명서 및 설치 가이드</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-btn[aria-selected="false"] {
+      background-color: var(--card);
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      color: var(--foreground);
+      border-color: var(--primary);
+    }
+    @media print {
+      .no-print { display: none !important; }
+      .tab-panel { display: block !important; margin-bottom: 1.5rem; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5">
+
+    <!-- Header & Action Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+              v1.8.0 공식 매뉴얼
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]">
+              Windows EXE · Docker · Android APK/PWA
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] text-[var(--success)] font-medium">
+              무과금 로컬 자동화
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            FlowForge AI Studio 설치 방법 및 전체 사용 설명서
+          </h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+            유료 AI API 없이 로컬 LLM(LM Studio) · 웹 AI 브릿지 · FFmpeg · Whisper STT · 실측 6대 QC · DaVinci Resolve · Android 앱을 통합 운영하는 올인원 영상 제작 가이드입니다.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0 no-print">
+          <button id="btn-copy-html" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+            HTML 전체 복사
+          </button>
+          <button id="btn-copy-md" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            Markdown 매뉴얼 복사
+          </button>
+          <button id="btn-download-html" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            HTML 다운로드
+          </button>
+          <button id="btn-print" type="button"
+            class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] transition cursor-pointer">
+            인쇄 / PDF
+          </button>
+        </div>
+      </div>
+
+      <div id="toast" class="hidden text-xs font-medium px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--success)]"></div>
+    </header>
+
+    <!-- Quick Access Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+        <div class="text-xs text-[var(--muted-foreground)]">Docker 웹 제어판</div>
+        <div class="font-mono text-sm font-bold text-[var(--primary)]">http://localhost:3100</div>
+        <p class="text-xs text-[var(--muted-foreground)]">QC: /qc.html · 검수: /review.html · API: :8100/docs</p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+        <div class="text-xs text-[var(--muted-foreground)]">Windows 단독 EXE</div>
+        <div class="font-mono text-sm font-bold text-[var(--primary)]">http://127.0.0.1:8200</div>
+        <p class="text-xs text-[var(--muted-foreground)]">FlowForgeAIStudio_v1.8.0.exe (143.9 MB)</p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+        <div class="text-xs text-[var(--muted-foreground)]">Android 네이티브 앱</div>
+        <div class="font-mono text-sm font-bold text-[var(--success)]">FlowForgeAIStudio_v1.8.0.apk</div>
+        <p class="text-xs text-[var(--muted-foreground)]">15.5 KB · Android 7.0+ · LAN HTTP 바로 연결</p>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1">
+        <div class="text-xs text-[var(--muted-foreground)]">공식 릴리스 다운로드</div>
+        <div class="font-mono text-sm font-bold truncate">github.com/.../releases/tag/v1.8.0</div>
+        <p class="text-xs text-[var(--muted-foreground)]">Windows EXE · Android APK 동시 제공</p>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 no-print" role="tablist">
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="true" data-tab="install">
+        1. 설치 방법 (Win · Docker · Android)
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="manual">
+        2. 단계별 사용 설명서 (4단계)
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="qc">
+        3. QC 프리셋 · Resolve · API
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition cursor-pointer" role="tab" aria-selected="false" data-tab="ops">
+        4. 백업 · 정리 · 문제 해결 (FAQ)
+      </button>
+    </nav>
+
+    <!-- TAB 1: INSTALLATION -->
+    <section id="tab-install" class="tab-panel space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <!-- Method A: Docker -->
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">권장 · 전체 기능</span>
+            <span class="text-xs text-[var(--muted-foreground)]">STT + 다중 워커</span>
+          </div>
+          <h2 class="text-base font-bold">방법 A. Docker Compose 설치</h2>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            오프라인 Whisper STT, 다중 워커 병렬 렌더링, FFmpeg, Noto CJK 한글 폰트가 모두 사전 통합된 권장 실행 방식입니다.
+          </p>
+          <ol class="text-xs space-y-2 text-[var(--muted-foreground)] list-decimal pl-4 flex-1">
+            <li>Windows 11에 <strong>Docker Desktop</strong>을 설치하고 실행합니다.</li>
+            <li>저장소를 내려받은 뒤 <code class="font-mono text-[var(--foreground)]">.env.example</code>을 <code class="font-mono text-[var(--foreground)]">.env</code>로 복사합니다.</li>
+            <li>로컬 LLM(LM Studio) 사용 시 LM Studio 서버 포트(기본 <code class="font-mono">1234</code> 또는 <code class="font-mono">12345</code>)를 켭니다.</li>
+            <li>아래 명령으로 컨테이너 3개(API·워커·UI)를 기동합니다.</li>
+          </ol>
+          <div class="code-box space-y-1.5"></div>
+        </article>
+
+        <!-- Method B: Windows EXE -->
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">초간편 단독 실행</span>
+            <span class="text-xs text-[var(--muted-foreground)]">Docker·Python 불필요</span>
+          </div>
+          <h2 class="text-base font-bold">방법 B. Windows 단독 EXE 설치</h2>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            개발 도구 없이 더블 클릭만으로 즉시 실행하는 Windows 10/11 단독 실행 파일입니다.
+          </p>
+          <ol class="text-xs space-y-2 text-[var(--muted-foreground)] list-decimal pl-4 flex-1">
+            <li>GitHub Releases (<code class="font-mono">v1.8.0</code>)에서 <code class="font-mono text-[var(--foreground)]">FlowForgeAIStudio_v1.8.0.exe</code>를 다운로드합니다.</li>
+            <li>SmartScreen 경고가 뜨면 <strong>추가 정보 → 실행</strong>을 누르거나 PowerShell에서 <code class="font-mono">Unblock-File</code>을 실행합니다.</li>
+            <li>실행 시 FFmpeg가 없으면 <code class="font-mono">winget</code> 또는 자동 다운로드로 설치되며, 브라우저가 <code class="font-mono">http://127.0.0.1:8200</code>으로 자동 열립니다.</li>
+            <li>※ 용량 최적화를 위해 EXE에는 <code class="font-mono">faster-whisper</code>가 미포함되어 있으며, 오프라인 STT는 Docker 방식을 권장합니다.</li>
+          </ol>
+          <div class="code-box-exe space-y-1.5"></div>
+        </article>
+
+        <!-- Method C: Android -->
+        <article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--content)] border border-[var(--border)] text-[var(--success)]">모바일 제어·검수</span>
+            <span class="text-xs text-[var(--muted-foreground)]">Android 7.0+</span>
+          </div>
+          <h2 class="text-base font-bold">방법 C. Android 스마트폰 앱 설치</h2>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            PC와 같은 Wi-Fi 또는 Tailscale VPN으로 연결해 스마트폰에서 업로드·자막 수정·QC·최종 영상 검수를 수행합니다.
+          </p>
+          <ol class="text-xs space-y-2 text-[var(--muted-foreground)] list-decimal pl-4 flex-1">
+            <li><strong>네이티브 APK (권장):</strong> GitHub Release 또는 PC 제어판에서 <code class="font-mono text-[var(--foreground)]">FlowForgeAIStudio_v1.8.0.apk</code>(15.5 KB)를 받아 "출처를 알 수 없는 앱 설치 허용" 후 설치합니다.</li>
+            <li>앱 실행 후 서버 설정 창에 PC 주소(<code class="font-mono">http://192.168.x.x:3100</code> 또는 <code class="font-mono">:8200</code>)를 입력합니다.</li>
+            <li><strong>Chrome PWA + HTTPS 방식:</strong> 외부망/오프라인 셸까지 쓰려면 PC에서 <code class="font-mono">tailscale serve --bg http://127.0.0.1:3100</code> 실행 후 Android Chrome에서 접속 → <strong>홈 화면에 추가</strong>.</li>
+          </ol>
+          <div class="code-box-android space-y-1.5"></div>
+        </article>
+      </div>
+
+      <!-- Environment Variables Reference -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+        <h3 class="text-sm font-bold">주요 환경 변수 설정 (.env / docker-compose.yml)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 px-2">변수명</th>
+                <th class="py-2 px-2">기본값</th>
+                <th class="py-2 px-2">역할 및 권장 설정</th>
+              </tr>
+            </thead>
+            <tbody id="env-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: USER MANUAL -->
+    <section id="tab-manual" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-bold">영상 제작 4단계 전체 워크플로</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">기획 → 편집/자막 → 자동 렌더·실측 QC → 최종 검수·Resolve 내보내기</p>
+        </div>
+        <div id="workflow-steps" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Watch Folders & Hybrid AI -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-bold">자동 감시 폴더 (Google Flow · Flow Music)</h3>
+          <div class="space-y-2 text-xs text-[var(--muted-foreground)]">
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-mono font-semibold text-[var(--foreground)]">assets/watch/flow/</div>
+              <p class="mt-1">Google Flow 등에서 생성한 비디오 클립(<code class="font-mono">.mp4/.mov/.mkv/.webm</code>)을 넣으면 워커가 자동 감지해 프로젝트 소스로 활용합니다.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-mono font-semibold text-[var(--foreground)]">assets/watch/music/</div>
+              <p class="mt-1">Flow Music BGM(<code class="font-mono">.mp3/.wav/.m4a</code>)을 넣으면 렌더링 시 <strong>sidechaincompress 오디오 덕킹</strong>(말할 때 BGM 볼륨 자동 감소)이 적용됩니다.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-mono font-semibold text-[var(--foreground)]">assets/fonts/</div>
+              <p class="mt-1">사용자 <code class="font-mono">.ttf/.otf</code> 폰트를 웹 UI에서 업로드하면 자막·제목·캡션 번인에 즉시 적용됩니다(기본 Noto CJK 내장).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-bold">하이브리드 무과금 AI 라우터 활용법</h3>
+          <div class="space-y-2 text-xs text-[var(--muted-foreground)]">
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-semibold text-[var(--foreground)]">1) 로컬 LM Studio (완전 무과금 · 오프라인)</div>
+              <p class="mt-1">LM Studio에서 로컬 서버를 켜두면 대본 다듬기, 자막 교정, 화자 추천을 API 비용 없이 자동 실행합니다.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-semibold text-[var(--foreground)]">2) 개인 무료 Gemini API 키 (선택)</div>
+              <p class="mt-1">Google AI Studio 무료 키를 제어판 2번 카드에 입력하면 <code class="font-mono">gemini-2.5-flash/pro</code>를 우선 호출하고 실패 시 LM Studio로 자동 폴백합니다.</p>
+            </div>
+            <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+              <div class="font-semibold text-[var(--foreground)]">3) 웹 AI 브릿지 (ChatGPT · Gemini 웹 · Notebook)</div>
+              <p class="mt-1"><strong>웹용 프롬프트 복사</strong> 버튼으로 구조화된 프롬프트를 복사해 웹 AI에 붙여넣고, 결과를 다시 Import할 수 있습니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: QC PRESETS & RESOLVE -->
+    <section id="tab-qc" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-base font-bold">6대 실측 QC 지표 &amp; 자동 보정 메커니즘</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">모든 6개 항목이 <strong>70점 이상</strong>이고 확인 불가 항목이 없어야 <strong>PASS</strong>입니다. 미달 시 원인별 자동 보정 후 최대 3회 재렌더링하며, 초과 시 <code class="font-mono">needs_manual_review</code>로 전환됩니다.</p>
+          <div id="qc-metrics-list" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-base font-bold">QC 정책 프리셋 4종 &amp; 세부 편집 (/qc.html)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]"><code class="font-mono">/qc.html</code> 상단에서 영상 장르에 맞는 프리셋을 원클릭 적용하거나, 접이식 <strong>세부 QC 임계값 편집기(9개 항목)</strong>로 직접 튜닝해 <code class="font-mono">config/qc_policy.json</code>에 영속 저장할 수 있습니다.</p>
+          <div id="qc-presets-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+
+          <div class="pt-3 border-t border-[var(--border)] space-y-2 text-xs">
+            <h3 class="font-bold text-sm">DaVinci Resolve 18+ 타임라인 가져오기</h3>
+            <ol class="list-decimal pl-4 space-y-1 text-[var(--muted-foreground)]">
+              <li>제어판에서 프로젝트 선택 후 <strong>Resolve FCPXML 내보내기</strong> 클릭 (<code class="font-mono">{project_id}_resolve.fcpxml</code> 다운로드).</li>
+              <li>DaVinci Resolve 18+ 실행 → <code class="font-mono text-[var(--foreground)]">File → Import → Timeline...</code> 선택.</li>
+              <li>다운로드한 <code class="font-mono">.fcpxml</code>을 불러오면 30fps 프레임 정렬 타임라인과 모든 자막 마커가 자동 배치됩니다.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: OPS, BACKUP, FAQ -->
+    <section id="tab-ops" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-base font-bold">안전 백업 · 복원 &amp; 디스크 정리 CLI</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">SQLite WAL 온라인 백업 API와 무결성 검증(<code class="font-mono">PRAGMA integrity_check</code>)을 내장한 운영 도구입니다.</p>
+          <div id="ops-cmds" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <h2 class="text-base font-bold">자주 묻는 문제 해결 (FAQ)</h2>
+            <input id="faq-search" type="search" placeholder="증상 검색 (예: 방화벽, 409, 오탐)..."
+              class="w-full sm:w-56 px-3 py-1.5 rounded-lg text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)] no-print" />
+          </div>
+          <div id="faq-list" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pt-2 pb-4">
+      FlowForge AI Studio v1.8.0 · allcleancenter2024-gif/flowforge-ai-studio · 복사·다운로드 가능한 종합 사용 설명서 및 설치 가이드
+    </footer>
+  </div>
+
+  <script>
+    function makeCmdBlock(label, cmd) {
+      const wrap = document.createElement("div");
+      wrap.className = "rounded-xl bg-[var(--content)] border border-[var(--border)] p-2.5 space-y-1.5";
+      const head = document.createElement("div");
+      head.className = "flex items-center justify-between gap-2 text-xs";
+      const title = document.createElement("span");
+      title.className = "font-semibold text-[var(--muted-foreground)]";
+      title.textContent = label;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "no-print px-2 py-0.5 rounded border border-[var(--border)] text-xs hover:border-[var(--primary)] cursor-pointer";
+      btn.textContent = "복사";
+      btn.addEventListener("click", () => copyText(cmd, `✓ 명령어 복사 완료: ${label}`));
+      head.append(title, btn);
+      const pre = document.createElement("pre");
+      pre.className = "font-mono text-xs overflow-x-auto whitespace-pre-wrap break-all text-[var(--foreground)] m-0";
+      pre.textContent = cmd;
+      wrap.append(head, pre);
+      return wrap;
+    }
+
+    document.querySelector(".code-box").append(
+      makeCmdBlock("PowerShell / Bash 실행", "git clone https://github.com/allcleancenter2024-gif/flowforge-ai-studio.git\ncd flowforge-ai-studio\ncp .env.example .env\ndocker compose up -d --build")
+    );
+    document.querySelector(".code-box-exe").append(
+      makeCmdBlock("SmartScreen 차단 해제 & 자가 점검", "Unblock-File -Path .\\FlowForgeAIStudio_v1.8.0.exe\n.\\FlowForgeAIStudio_v1.8.0.exe --check\n.\\FlowForgeAIStudio_v1.8.0.exe")
+    );
+    document.querySelector(".code-box-android").append(
+      makeCmdBlock("Tailscale HTTPS 노출 (선택)", "tailscale serve --bg http://127.0.0.1:3100\ntailscale serve status")
+    );
+
+    const ENVS = [
+      { key: "FLOWFORGE_WORKER_CONCURRENCY", def: "2 (Docker)", desc: "동시에 실행할 렌더 워커 스레드 수 (서로 다른 프로젝트 병렬 처리)" },
+      { key: "FLOWFORGE_MAX_CONCURRENT_MEDIA", def: "2 (Docker) / 1 (로컬)", desc: "전체 동시 미디어(FFmpeg/STT) 실행 슬롯 상한" },
+      { key: "WHISPER_MODEL_SIZE", def: "tiny", desc: "기본 Whisper STT 모델 크기 (tiny / base / small)" },
+      { key: "QC_THRESHOLD", def: "70", desc: "품질 측정(QC) 항목별 통과 기준 점수 (0~100)" },
+      { key: "MAX_RETRY_COUNT", def: "3", desc: "QC 미달 시 원인별 자동 보정 최대 재시도 횟수" },
+      { key: "HF_HUB_DISABLE_SYMLINKS", def: "1", desc: "Docker(Linux) ↔ Windows 간 HuggingFace 모델 캐시 심볼릭 링크 충돌 방지" },
+      { key: "LM_STUDIO_API_BASE", def: "http://host.docker.internal:1234/v1", desc: "로컬 LM Studio OpenAI 호환 서버 주소" }
+    ];
+    const envTbody = document.getElementById("env-tbody");
+    ENVS.forEach(e => {
+      envTbody.innerHTML += `
+        <tr>
+          <td class="py-2 px-2 font-mono font-semibold text-[var(--primary)]">${e.key}</td>
+          <td class="py-2 px-2 font-mono">${e.def}</td>
+          <td class="py-2 px-2 text-[var(--muted-foreground)]">${e.desc}</td>
+        </tr>`;
+    });
+
+    const WORKFLOW = [
+      { step: "STEP 1", title: "프로젝트 생성 & AI 기획", items: [
+        "통합 제어판(/) 1번 카드에서 프로젝트명, 대본, 목표 해상도(720p/1080p/2K/4K)를 입력해 생성합니다.",
+        "2번 카드에서 LM Studio 또는 개인 Gemini 키·웹 브릿지로 대본 다듬기, 스토리보드, 화자·제목 추천을 받습니다.",
+        "상단 상태 배너에서 FFmpeg 설치 상태, STT 모드, 동시 미디어 슬롯 수를 한눈에 확인할 수 있습니다."
+      ]},
+      { step: "STEP 2", title: "영상 업로드 · Whisper 자막 · 오디오 설정", items: [
+        "3번 카드에서 원본 영상(.mp4/.mov/.mkv/.webm)을 선택하고 Whisper 모델(tiny/base/small)을 고른 뒤 '업로드 & 자막 추출'을 클릭합니다.",
+        "추출된 자막의 문장·타임코드를 수정하고 필요 시 '영상-자막 자동 싱크'를 실행합니다.",
+        "4~5번 카드에서 등장인물 목소리, 오프닝 제목·캡션, 사용자 폰트(.ttf/.otf) 및 BGM 오디오 덕킹(sidechaincompress)을 설정합니다."
+      ]},
+      { step: "STEP 3", title: "다중 워커 렌더링 & 실측 QC 자동 보정", items: [
+        "'최종 영상 렌더링 시작'을 누르면 SQLite 영속 큐에 등록되고 QC 화면(/qc.html)으로 이동합니다.",
+        "실시간 SSE 진행률과 실행 중인 워커 ID(worker_id)를 PC 및 Android 앱에서 실시간 확인합니다.",
+        "렌더 완료 후 6대 실측 QC가 자동 실행되며, 70점 미만 항목이 있으면 음량 정규화·무음 제거·자막 재싱크·안전 자막을 자동 적용해 최대 3회 재시도합니다."
+      ]},
+      { step: "STEP 4", title: "최종 검수 플레이어 & Resolve 내보내기", items: [
+        "PASS 완료 후 최종 검수 플레이어(/review.html)에서 16:9·9:16 반응형 화면과 HTTP 206 구간 탐색으로 최종 결과물을 확인합니다.",
+        "QC 화면에서 Markdown(.md) 또는 HTML 대시보드(.html) 품질 리포트를 다운로드합니다.",
+        "추가 후반 작업이 필요하면 'Resolve FCPXML 내보내기'로 DaVinci Resolve 18+ 타임라인에 자막 마커와 함께 바로 불러옵니다."
+      ]}
+    ];
+    const wfEl = document.getElementById("workflow-steps");
+    WORKFLOW.forEach(w => {
+      wfEl.innerHTML += `
+        <div class="p-4 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded font-mono text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">${w.step}</span>
+            <h3 class="text-sm font-bold">${w.title}</h3>
+          </div>
+          <ul class="list-disc pl-4 space-y-1.5 text-xs text-[var(--muted-foreground)] leading-relaxed">
+            ${w.items.map(i => `<li>${i}</li>`).join("")}
+          </ul>
+        </div>`;
+    });
+
+    const QC_METRICS = [
+      { name: "해상도 · 선명도", how: "FFprobe 크기 + 중앙 영역 Laplacian 분산 표본", fix: "목표 해상도 강제 재렌더 / 보케·슬라이드는 프리셋 완화" },
+      { name: "프레임 안정성", how: "FFmpeg blackdetect / freezedetect 비율", fix: "의도된 정지 슬라이드는 lecture_slides 프리셋 사용" },
+      { name: "오디오 라우드니스", how: "EBU R128 통합 LUFS(-14) · True Peak(-1 dBTP)", fix: "자동 보정: loudnorm=I=-14:TP=-1:LRA=11 적용" },
+      { name: "잔여 무음", how: "-35dB · 0.4초 이상 무음 구간 비율", fix: "자동 보정: 영상·음성 동시 컷 + 자막 시간 클램핑" },
+      { name: "자막 타이밍", how: "보존된 Whisper ASR 참조 분절과 오차 비교", fix: "자동 보정: resync_subtitles 재정렬" },
+      { name: "자막 표시 · 대비", how: "ASS 글리프 대비(WCAG 4.5) · 경계 여백 표본", fix: "자동 보정: safe_subtitles 안전 스타일 적용" }
+    ];
+    const qmEl = document.getElementById("qc-metrics-list");
+    QC_METRICS.forEach(m => {
+      qmEl.innerHTML += `
+        <div class="p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-0.5">
+          <div class="font-semibold">${m.name}</div>
+          <div class="text-[var(--muted-foreground)]">측정: ${m.how}</div>
+          <div class="text-[var(--primary)]">보정: ${m.fix}</div>
+        </div>`;
+    });
+
+    const PRESETS = [
+      { id: "default", name: "표준 균형", desc: "일반 유튜브·편집 영상 (-14 LUFS, 선명도 80, 정지 5%)" },
+      { id: "youtube_vlog", name: "유튜브 브이로그", desc: "아웃포커싱·자연 호흡 허용 (선명도 55, 무음 0.55s)" },
+      { id: "lecture_slides", name: "PPT 강연 · 화면 녹화", desc: "정지 슬라이드 오탐 방지 (선명도 40, 정지 25%, -40dB)" },
+      { id: "shorts_podcast", name: "쇼츠 · 팟캐스트", desc: "타이트한 무음 컷 + 음성 기준 (-16 LUFS, 무음비율 8%)" }
+    ];
+    const qpEl = document.getElementById("qc-presets-grid");
+    PRESETS.forEach(p => {
+      qpEl.innerHTML += `
+        <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-mono font-bold text-[var(--primary)]">${p.id}</div>
+          <div class="font-semibold">${p.name}</div>
+          <p class="text-[var(--muted-foreground)]">${p.desc}</p>
+        </div>`;
+    });
+
+    const opsEl = document.getElementById("ops-cmds");
+    opsEl.append(
+      makeCmdBlock("1. WAL 안전 온라인 백업 (DB + 정책 + 프로젝트 + 리포트)", "python tools/backup_restore.py backup --dest D:\\FlowForge_Backups\\20261223"),
+      makeCmdBlock("2. 백업 무결성 검증 후 안전 복원 (서비스 중지 후 실행)", "docker compose stop api worker\npython tools/backup_restore.py restore --src D:\\FlowForge_Backups\\20261223\ndocker compose up -d"),
+      makeCmdBlock("3. 30일 경과 임시·잠금 파일 미리보기 (기본 dry-run)", "python tools/cleanup_outputs.py --days 30"),
+      makeCmdBlock("4. 확인 후 실제 정리 적용 (--apply 명시 필수)", "python tools/cleanup_outputs.py --days 30 --apply")
+    );
+
+    const FAQS = [
+      { q: "Android 앱에서 PC 서버에 연결되지 않습니다.", a: "1) PC와 폰이 같은 Wi-Fi인지 확인하세요. 2) Windows 방화벽에서 포트 3100(Docker) 또는 8200(EXE) 인바운드 허용을 추가하세요. 3) 외부 네트워크에서는 Tailscale VPN을 켜고 PC의 100.x.x.x IP 또는 tailscale serve HTTPS 주소를 입력하세요." },
+      { q: "Windows EXE 실행 시 SmartScreen 경고가 뜹니다.", a: "코드 서명 전 배포본이라 발생하는 정상 안내입니다. '추가 정보 → 실행'을 클릭하거나 PowerShell에서 Unblock-File -Path .\\FlowForgeAIStudio_v1.8.0.exe 를 실행하세요." },
+      { q: "렌더 요청 시 HTTP 409 에러가 반환됩니다.", a: "동일 프로젝트가 이미 queued 또는 processing 상태일 때 중복 렌더링을 막기 위한 안전 보호 기능입니다. 다른 프로젝트는 다중 워커로 동시 렌더링할 수 있습니다." },
+      { q: "PPT 강연/화면 녹화 영상에서 QC 선명도·정지 프레임이 FAIL 됩니다.", a: "/qc.html 상단의 QC 정책 프리셋에서 'PPT 강연 · 화면 녹화 (lecture_slides)'를 선택하고 '프리셋 적용'을 누른 뒤 재측정하세요." },
+      { q: "단독 EXE에서 자막 자동 추출(STT)이 안 됩니다.", a: "단독 EXE는 배포 용량 최적화를 위해 faster-whisper가 미번들 상태입니다. 오프라인 STT 자동 자막 추출은 Docker Compose(docker compose up -d) 환경을 사용해 주세요." },
+      { q: "Whisper 모델 캐시가 손상되었을 때 복구 방법은?", a: "data/models/huggingface/hub/models--Systran--faster-whisper-* 폴더를 삭제한 뒤 STT를 1회 다시 실행하면 자동으로 깨끗하게 재다운로드됩니다." }
+    ];
+    const faqList = document.getElementById("faq-list");
+    function renderFaqs(q = "") {
+      faqList.innerHTML = "";
+      const query = q.trim().toLowerCase();
+      const filtered = FAQS.filter(f => !query || f.q.toLowerCase().includes(query) || f.a.toLowerCase().includes(query));
+      if (!filtered.length) {
+        faqList.innerHTML = `<div class="text-[var(--muted-foreground)] py-3 text-center">검색 결과가 없습니다.</div>`;
+        return;
+      }
+      filtered.forEach(f => {
+        faqList.innerHTML += `
+          <details class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+            <summary class="font-semibold cursor-pointer">${f.q}</summary>
+            <p class="mt-2 text-[var(--muted-foreground)] leading-relaxed">${f.a}</p>
+          </details>`;
+      });
+    }
+    renderFaqs();
+    document.getElementById("faq-search").addEventListener("input", e => renderFaqs(e.target.value));
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "tab-" + target));
+      });
+    });
+
+    // Copy, Download, Print
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 3500);
+    }
+
+    async function copyText(text, successMsg) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast(successMsg);
+          return;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (_) {
+        showToast("클립보드 자동 복사가 차단되었습니다. 'HTML 다운로드' 버튼을 이용해 주세요.");
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    document.getElementById("btn-copy-html").addEventListener("click", () => {
+      copyText("<!DOCTYPE html>\n" + document.documentElement.outerHTML, "✓ 전체 반응형 HTML 매뉴얼 소스가 클립보드에 복사되었습니다.");
+    });
+
+    document.getElementById("btn-copy-md").addEventListener("click", () => {
+      const md = [
+        "# FlowForge AI Studio v1.8.0 설치 및 사용 설명서",
+        "",
+        "## 1. 설치 방법",
+        "- **Docker Compose (권장 · 전체 기능):** `cp .env.example .env && docker compose up -d --build` → http://localhost:3100",
+        "- **Windows 단독 EXE:** GitHub Release v1.8.0에서 `FlowForgeAIStudio_v1.8.0.exe` 다운로드 후 실행 → http://127.0.0.1:8200",
+        "- **Android 스마트폰 앱:** `FlowForgeAIStudio_v1.8.0.apk` (15.5 KB) 설치 후 PC LAN IP(`http://<PC_IP>:3100`) 또는 Tailscale 주소 입력",
+        "",
+        "## 2. 사용 순서 (4단계)",
+        "1. 프로젝트 생성 & AI 대본/스토리보드 (LM Studio / Gemini / 웹 브릿지)",
+        "2. 영상 업로드 & Whisper STT 자막 추출 (`tiny`/`base`/`small`) · 자막/음성/폰트/BGM 덕킹 설정",
+        "3. 다중 워커 렌더링 & 6대 실측 QC 자동 보정 (`/qc.html` 프리셋 4종 · 9개 임계값 편집)",
+        "4. 최종 검수 플레이어(`/review.html`) 확인 & DaVinci Resolve FCPXML 1.9 내보내기",
+        "",
+        "## 3. 운영 · 백업 CLI",
+        "- 백업: `python tools/backup_restore.py backup --dest <폴더>`",
+        "- 복원: `python tools/backup_restore.py restore --src <폴더>`",
+        "- 정리: `python tools/cleanup_outputs.py --days 30` (실제 삭제 시 `--apply`)"
+      ].join("\n");
+      copyText(md, "✓ Markdown 요약 매뉴얼이 클립보드에 복사되었습니다.");
+    });
+
+    document.getElementById("btn-download-html").addEventListener("click", () => {
+      const blob = new Blob(["<!DOCTYPE html>\n" + document.documentElement.outerHTML], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "FlowForge_AI_Studio_v1.8.0_User_Manual.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("✓ FlowForge_AI_Studio_v1.8.0_User_Manual.html 다운로드를 시작했습니다.");
+    });
+
+    document.getElementById("btn-print").addEventListener("click", () => window.print());
+  </script>
+</body>
+</html>
