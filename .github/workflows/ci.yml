@@ -95,15 +95,24 @@ jobs:
           name: FlowForgeAIStudio-Windows-EXE
           path: dist/FlowForgeAIStudio_v*.exe
 
-      - name: Attach EXE to GitHub Release (if release exists)
+      - name: Publish or update GitHub Release with EXE
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Continue"
           $ver = (Get-Content VERSION.txt -Raw).Trim()
           $tag = "v$ver"
           $exe = "dist\FlowForgeAIStudio_v$ver.exe"
+          $notes = "docs\reports\$tag\completion.md"
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $exe --clobber
+          } else {
+            if (Test-Path $notes) {
+              gh release create $tag $exe --title "FlowForge AI Studio $tag" --notes-file $notes --latest
+            } else {
+              gh release create $tag $exe --title "FlowForge AI Studio $tag" --generate-notes --latest
+            }
           }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
