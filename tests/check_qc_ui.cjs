@@ -43,7 +43,41 @@ async function checkMainRender(workerAvailable=true) {
   assert.equal(window.location.href,'qc.html?project=proj_test');
 }
 checkMainRender(true).then(()=>checkMainRender(false)).then(()=>{
-  const result={checks:7,status:'passed',coverage:['unknown scores','simulation provenance','legacy record','text-only insertion','custom policy editor 9 fields','async render and QC navigation','standalone synchronous fallback'],visual_browser_test:false};
+  // Check 8: back-to-top.js auto-visibility when page is long & scrolled
+  const bttCode = fs.readFileSync('frontend/back-to-top.js','utf8');
+  let bttBtn = null;
+  const bttListeners = {};
+  const bttWindow = {
+    innerHeight: 800,
+    scrollY: 0,
+    addEventListener(ev, fn) { bttListeners[ev] = fn; },
+    scrollTo() {}
+  };
+  const bttDoc = {
+    readyState: 'complete',
+    documentElement: { scrollHeight: 2400 },
+    body: { appendChild(el) { bttBtn = el; } },
+    getElementById() { return null; },
+    createElement() {
+      return { style: {}, setAttribute(k,v){this[k]=v;}, addEventListener(){} };
+    }
+  };
+  vm.runInContext(bttCode, vm.createContext({ window: bttWindow, document: bttDoc }));
+  assert.ok(bttBtn && bttBtn.textContent.includes('위로 가기'));
+  assert.equal(bttBtn.style.display, 'none');
+  bttWindow.scrollY = 350;
+  bttListeners.scroll();
+  assert.equal(bttBtn.style.display, 'inline-flex');
+  bttWindow.scrollY = 0;
+  bttListeners.scroll();
+  assert.equal(bttBtn.style.display, 'none');
+
+  // Check 9: guide.html renders without innerHTML
+  const guideHtml = fs.readFileSync('frontend/guide.html','utf8');
+  assert.ok(!guideHtml.includes('.innerHTML'), 'guide.html must not use innerHTML');
+  assert.ok(guideHtml.includes('back-to-top.js'), 'guide.html must include back-to-top.js');
+
+  const result={checks:9,status:'passed',coverage:['unknown scores','simulation provenance','legacy record','text-only insertion','custom policy editor 9 fields','async render and QC navigation','standalone synchronous fallback','auto back-to-top visibility','guide.html safe DOM'],visual_browser_test:false};
   if(process.argv[2]) fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2)+'\n');
   console.log(JSON.stringify(result));
 }).catch(error=>{console.error(error);process.exitCode=1;});

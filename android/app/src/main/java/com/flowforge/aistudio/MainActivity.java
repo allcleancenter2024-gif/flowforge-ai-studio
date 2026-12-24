@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
         toolbar.addView(makeNavButton("제어판", () -> loadPath("/")));
         toolbar.addView(makeNavButton("QC", () -> loadPath("/qc.html")));
         toolbar.addView(makeNavButton("검수", () -> loadPath("/review.html")));
+        toolbar.addView(makeNavButton("가이드", () -> loadPath("/guide.html")));
         toolbar.addView(makeNavButton("서버", this::showServerUrlDialog));
 
         webView = new WebView(this);

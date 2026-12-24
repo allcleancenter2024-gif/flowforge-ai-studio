@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>FlowForge AI Studio — 사용 설명서 &amp; 설치 가이드</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #1e293b;
+            --content: #0f172a;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --success: #22c55e;
+            --warn: #f59e0b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 1.25rem;
+            line-height: 1.6;
+        }
+        .container { max-width: 1120px; margin: 0 auto; }
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 1rem;
+            margin-bottom: 1.25rem;
+        }
+        h1 { color: var(--accent); margin: 0; font-size: 1.45rem; }
+        nav { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+        nav a {
+            color: var(--muted);
+            text-decoration: none;
+            padding: 0.45rem 0.85rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            background: var(--card);
+            border: 1px solid var(--border);
+        }
+        nav a.active, nav a:hover { color: #fff; border-color: var(--accent); }
+        .hero, .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+        .hero-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+        .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        button {
+            padding: 0.55rem 0.9rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #0284c7;
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        button:hover { background: #0369a1; }
+        button.secondary { background: var(--content); color: var(--text); }
+        button.secondary:hover { border-color: var(--accent); }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 0.9rem;
+            margin-bottom: 1.25rem;
+        }
+        .kpi {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .kpi-label { font-size: 0.8rem; color: var(--muted); }
+        .kpi-val { font-size: 1.05rem; font-weight: 800; color: var(--accent); margin: 0.25rem 0; font-family: monospace; word-break: break-all; }
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            overflow-x: auto;
+            white-space: nowrap;
+            padding-bottom: 0.4rem;
+            margin-bottom: 1rem;
+        }
+        .tab-btn {
+            background: var(--card);
+            color: var(--muted);
+            border: 1px solid var(--border);
+        }
+        .tab-btn[aria-selected="true"] {
+            background: #0284c7;
+            color: #fff;
+            border-color: #0284c7;
+        }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1rem; }
+        .subcard {
+            background: var(--content);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .subcard h3 { margin: 0 0 0.5rem 0; font-size: 1rem; color: var(--accent); }
+        .panel h2 { margin: 0 0 0.75rem 0; font-size: 1.1rem; color: var(--accent); }
+        .cmd-box {
+            background: #020617;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem;
+            margin-top: 0.65rem;
+        }
+        .cmd-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.4rem;
+            font-size: 0.78rem;
+            color: var(--muted);
+        }
+        pre.cmd {
+            margin: 0;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.82rem;
+            white-space: pre-wrap;
+            word-break: break-all;
+            color: #e2e8f0;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--border); }
+        th { color: var(--muted); font-weight: 600; }
+        .table-wrap { overflow-x: auto; }
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.55rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: var(--content);
+            border: 1px solid var(--border);
+            color: var(--success);
+        }
+        .toast {
+            display: none;
+            margin-top: 0.75rem;
+            padding: 0.6rem 0.85rem;
+            border-radius: 8px;
+            background: var(--content);
+            border: 1px solid var(--success);
+            color: var(--success);
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        input[type="search"] {
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--content);
+            color: var(--text);
+            font-size: 0.85rem;
+            min-width: 220px;
+        }
+        details.faq {
+            background: var(--content);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem 0.9rem;
+            margin-bottom: 0.6rem;
+        }
+        details.faq summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+        details.faq p { margin: 0.5rem 0 0 0; font-size: 0.86rem; color: var(--muted); }
+        .hidden { display: none; }
+        .muted { color: var(--muted); font-size: 0.86rem; }
+        @media (max-width: 640px) { body { padding: 0.75rem; } }
+        @media print {
+            .no-print { display: none !important; }
+            .tab-panel { display: block !important; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>FlowForge AI Studio — 사용 설명서 &amp; 설치 가이드</h1>
+            <div class="muted" style="margin-top:0.25rem;">v1.8.0 · Windows EXE · Docker Compose · Android 네이티브 앱(.apk) 통합 안내</div>
+        </div>
+        <nav class="no-print">
+            <a href="index.html">통합 제어판</a>
+            <a href="qc.html">QC 리포트</a>
+            <a href="review.html">최종 검수 플레이어</a>
+            <a href="guide.html" class="active">사용 설명서 · 설치</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <div class="hero-top">
+            <div>
+                <span class="badge">v1.8.0 공식 대시보드 매뉴얼</span>
+                <p class="muted" style="margin:0.5rem 0 0 0;">
+                    유료 API 없이 로컬 LLM(LM Studio) · 웹 AI 브릿지 · FFmpeg · Whisper STT · 실측 6대 QC · DaVinci Resolve · Android 앱을 설치하고 운영하는 전체 안내서입니다.
+                </p>
+            </div>
+            <div class="actions no-print">
+                <button type="button" onclick="downloadGuideHtml()">HTML 다운로드</button>
+                <button type="button" class="secondary" onclick="copyFullHtml()">HTML 전체 복사</button>
+                <button type="button" class="secondary" onclick="copyMarkdownManual()">Markdown 복사</button>
+                <button type="button" class="secondary" onclick="window.print()">인쇄 / PDF</button>
+            </div>
+        </div>
+        <div id="guideToast" class="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="kpi-grid">
+        <div class="kpi">
+            <div class="kpi-label">Docker 웹 제어판 (권장)</div>
+            <div class="kpi-val">http://localhost:3100</div>
+            <div class="muted">오프라인 STT + 다중 워커 병렬 렌더</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Windows 단독 실행파일</div>
+            <div class="kpi-val">http://127.0.0.1:8200</div>
+            <div class="muted">FlowForgeAIStudio_v1.8.0.exe (143.9 MB)</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Android 스마트폰 앱</div>
+            <div class="kpi-val">FlowForgeAIStudio_v1.8.0.apk</div>
+            <div class="muted">15.5 KB · Android 7.0+ · LAN HTTP 바로 연결</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">빠른 보기 모드</div>
+            <div class="kpi-val" id="viewModeLabel">탭 모드</div>
+            <button type="button" class="secondary no-print" style="margin-top:0.35rem;padding:0.3rem 0.65rem;font-size:0.78rem;" onclick="toggleAllSections()">전체 펼쳐보기 전환</button>
+        </div>
+    </section>
+
+    <div class="tabs no-print" role="tablist" aria-label="설명서 섹션">
+        <button class="tab-btn" role="tab" aria-selected="true" data-tab="install">1. 설치 방법 (Docker · EXE · Android)</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="workflow">2. 4단계 사용 설명서</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="qc">3. 실측 QC · 프리셋 · Resolve</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="ops">4. 백업 · 정리 · FAQ</button>
+    </div>
+
+    <!-- TAB 1: INSTALL -->
+    <section id="tab-install" class="tab-panel">
+        <div class="panel">
+            <h2>1. 환경별 설치 및 실행 방법</h2>
+            <div id="installGrid" class="grid-3"></div>
+        </div>
+        <div class="panel">
+            <h2>주요 환경 변수 (.env / docker-compose.yml)</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>변수명</th><th>기본값</th><th>역할 및 권장 설정</th></tr>
+                    </thead>
+                    <tbody id="envTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 2: WORKFLOW -->
+    <section id="tab-workflow" class="tab-panel hidden">
+        <div class="panel">
+            <h2>2. 영상 제작 4단계 전체 워크플로</h2>
+            <div id="workflowGrid" class="grid-2"></div>
+        </div>
+        <div class="panel">
+            <h2>자동 감시 폴더 &amp; 무과금 하이브리드 AI 라우터</h2>
+            <div id="foldersGrid" class="grid-2"></div>
+        </div>
+    </section>
+
+    <!-- TAB 3: QC & RESOLVE -->
+    <section id="tab-qc" class="tab-panel hidden">
+        <div class="panel">
+            <h2>3. 6대 실측 QC 지표 &amp; 자동 보정 (70점 게이트)</h2>
+            <p class="muted" style="margin-top:0;">모든 6개 항목이 70점 이상이어야 PASS 판정됩니다. 미달 시 원인별 자동 보정을 적용해 최대 3회 재렌더링하며, 초과 시 수동 검수(needs_manual_review)로 전환됩니다.</p>
+            <div id="qcMetricsGrid" class="grid-2"></div>
+        </div>
+        <div class="panel">
+            <h2>QC 정책 프리셋 4종 &amp; DaVinci Resolve 18+ 연동</h2>
+            <div id="qcPresetsGrid" class="grid-2"></div>
+        </div>
+    </section>
+
+    <!-- TAB 4: OPS & FAQ -->
+    <section id="tab-ops" class="tab-panel hidden">
+        <div class="panel">
+            <h2>4. SQLite WAL 안전 백업 · 복원 &amp; 디스크 정리 CLI</h2>
+            <div id="opsGrid" class="grid-2"></div>
+        </div>
+        <div class="panel">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.85rem;">
+                <h2 style="margin:0;">자주 묻는 문제 해결 (FAQ)</h2>
+                <input id="faqSearch" type="search" placeholder="증상 검색 (예: 방화벽, 409, 오탐, STT)..." class="no-print">
+            </div>
+            <div id="faqList"></div>
+        </div>
+    </section>
+</div>
+
+<script src="back-to-top.js"></script>
+<script>
+const INSTALL_CARDS = [
+    {
+        title: '방법 A. Docker Compose (권장)',
+        desc: '오프라인 Whisper STT, 다중 워커 병렬 렌더, FFmpeg, Noto CJK 한글 폰트가 모두 포함된 권장 실행 방식입니다.',
+        steps: [
+            'Windows 11에 Docker Desktop 설치 후 실행',
+            '저장소 클론 후 .env.example을 .env로 복사',
+            'LM Studio 사용 시 로컬 서버 포트(1234/12345) 활성화',
+            'docker compose up -d --build 실행 후 http://localhost:3100 접속'
+        ],
+        cmdLabel: 'Docker Compose 실행',
+        cmd: 'git clone https://github.com/allcleancenter2024-gif/flowforge-ai-studio.git\ncd flowforge-ai-studio\ncp .env.example .env\ndocker compose up -d --build'
+    },
+    {
+        title: '방법 B. Windows 단독 EXE',
+        desc: 'Docker·Python 없이 더블 클릭만으로 실행하는 Windows 10/11 단독 실행 파일입니다.',
+        steps: [
+            'GitHub Release v1.8.0에서 FlowForgeAIStudio_v1.8.0.exe 다운로드',
+            'SmartScreen 경고 시 추가 정보 → 실행 또는 Unblock-File 실행',
+            'FFmpeg 미설치 시 자동 설치 후 http://127.0.0.1:8200 자동 열림',
+            '오프라인 Whisper STT는 Docker Compose 환경 사용 권장'
+        ],
+        cmdLabel: 'PowerShell 차단 해제 & 자가 점검',
+        cmd: 'Unblock-File -Path .\\FlowForgeAIStudio_v1.8.0.exe\n.\\FlowForgeAIStudio_v1.8.0.exe --check\n.\\FlowForgeAIStudio_v1.8.0.exe'
+    },
+    {
+        title: '방법 C. Android 스마트폰 앱 (.apk)',
+        desc: 'PC와 같은 Wi-Fi 또는 Tailscale VPN으로 연결해 스마트폰에서 업로드·자막·QC·검수를 제어합니다.',
+        steps: [
+            'GitHub Release 또는 PC 제어판에서 FlowForgeAIStudio_v1.8.0.apk(15.5 KB) 다운로드',
+            '출처를 알 수 없는 앱 설치 허용 후 APK 설치',
+            '앱 실행 후 PC IP(http://192.168.x.x:3100 또는 :8200) 입력',
+            '외부망/PWA 오프라인 셸은 tailscale serve HTTPS 권장'
+        ],
+        cmdLabel: 'Tailscale HTTPS 노출 (선택)',
+        cmd: 'tailscale serve --bg http://127.0.0.1:3100\ntailscale serve status'
+    }
+];
+
+const ENV_ROWS = [
+    ['FLOWFORGE_WORKER_CONCURRENCY', '2 (Docker)', '동시에 실행할 렌더 워커 스레드 수 (서로 다른 프로젝트 병렬 처리)'],
+    ['FLOWFORGE_MAX_CONCURRENT_MEDIA', '2 (Docker) / 1 (로컬)', '전체 동시 미디어(FFmpeg/STT) 실행 슬롯 상한'],
+    ['WHISPER_MODEL_SIZE', 'tiny', '기본 Whisper STT 모델 크기 (tiny / base / small)'],
+    ['QC_THRESHOLD', '70', '품질 측정(QC) 항목별 통과 기준 점수 (0~100)'],
+    ['MAX_RETRY_COUNT', '3', 'QC 미달 시 원인별 자동 보정 최대 재시도 횟수'],
+    ['HF_HUB_DISABLE_SYMLINKS', '1', 'Docker(Linux) ↔ Windows 간 HuggingFace 모델 캐시 심볼릭 링크 충돌 방지'],
+    ['LM_STUDIO_API_BASE', 'http://host.docker.internal:1234/v1', '로컬 LM Studio OpenAI 호환 서버 주소']
+];
+
+const WORKFLOW_STEPS = [
+    {
+        title: 'STEP 1. 프로젝트 생성 & AI 기획',
+        items: [
+            '통합 제어판(/) 1번 카드에서 프로젝트명, 대본, 목표 해상도(720p/1080p/2K/4K)를 선택해 생성합니다.',
+            '2번 카드에서 LM Studio, 개인 Gemini 무료 키 또는 웹 AI 브릿지로 대본·스토리보드·화자 추천을 받습니다.',
+            '상단 의존성 배너에서 FFmpeg, STT 모드, 동시 미디어 슬롯 수를 즉시 확인합니다.'
+        ]
+    },
+    {
+        title: 'STEP 2. 영상 업로드 · Whisper 자막 · 오디오 덕킹',
+        items: [
+            '3번 카드에서 원본 영상(.mp4/.mov/.mkv/.webm)과 Whisper 모델(tiny/base/small)을 선택해 업로드·자막 추출을 실행합니다.',
+            '자막 문장과 타임코드를 수정하고 영상-자막 자동 싱크를 적용합니다.',
+            '등장인물 목소리, 오프닝 제목·캡션, 사용자 폰트(.ttf/.otf) 및 BGM 오디오 덕킹(sidechaincompress)을 설정합니다.'
+        ]
+    },
+    {
+        title: 'STEP 3. 다중 워커 렌더링 & 실측 QC 자동 보정',
+        items: [
+            '최종 영상 렌더링 시작을 누르면 SQLite WAL 영속 큐에 등록되고 QC 화면(/qc.html)으로 이동합니다.',
+            '실시간 SSE 진행률과 실행 중인 워커 ID(worker_id)를 PC·Android에서 확인합니다.',
+            '70점 미만 항목은 음량 정규화·무음 제거·자막 재싱크·안전 자막으로 자동 보정하며 최대 3회 재시도합니다.'
+        ]
+    },
+    {
+        title: 'STEP 4. 최종 검수 플레이어 & Resolve 내보내기',
+        items: [
+            '최종 검수 플레이어(/review.html)에서 16:9·9:16 반응형 화면과 HTTP 206 구간 탐색으로 결과물을 확인합니다.',
+            'QC 화면에서 Markdown(.md) 또는 HTML 대시보드(.html) 품질 리포트를 다운로드합니다.',
+            'Resolve FCPXML 내보내기로 DaVinci Resolve 18+ 타임라인에 자막 마커와 함께 불러옵니다.'
+        ]
+    }
+];
+
+const FOLDER_CARDS = [
+    { title: '감시 폴더 (assets/watch/)', items: [
+        'assets/watch/flow/ : Google Flow 비디오 클립 자동 수집',
+        'assets/watch/music/ : Flow Music BGM 자동 수집 및 오디오 덕킹 적용',
+        'assets/fonts/ : 사용자 .ttf/.otf 폰트 등록 및 즉시 반영'
+    ]},
+    { title: '무과금 하이브리드 AI 라우터', items: [
+        '로컬 LM Studio : API 비용 0원 오프라인 추론',
+        '개인 Gemini 무료 키 : gemini-2.5-flash/pro 우선 호출 → 실패 시 LM Studio 폴백',
+        '웹 AI 브릿지 : ChatGPT/Gemini/Notebook용 구조화 프롬프트 복사·임포트'
+    ]}
+];
+
+const QC_METRICS = [
+    ['해상도 · 선명도', 'FFprobe 크기 + 중앙 영역 Laplacian 분산 표본 (보케/슬라이드는 프리셋 완화)'],
+    ['프레임 안정성', 'FFmpeg blackdetect / freezedetect 구간 비율 (PPT는 lecture_slides 권장)'],
+    ['오디오 라우드니스', 'EBU R128 통합 LUFS(-14) · True Peak(-1 dBTP) → loudnorm 자동 보정'],
+    ['잔여 무음', '-35dB · 0.4초 이상 무음 비율 → 영상·음성 동시 컷 + 자막 클램핑'],
+    ['자막 타이밍', '보존된 Whisper ASR 참조 분절과 오차 비교 → resync_subtitles 자동 보정'],
+    ['자막 표시 · 대비', 'ASS 글리프 대비(WCAG 4.5) · 경계 여백 표본 → safe_subtitles 자동 보정']
+];
+
+const QC_PRESETS = [
+    ['default (표준 균형)', '일반 유튜브·편집 영상 (-14 LUFS, 선명도 80, 정지 5%)'],
+    ['youtube_vlog (유튜브 브이로그)', '아웃포커싱·자연 호흡 허용 (선명도 55, 무음 0.55s)'],
+    ['lecture_slides (PPT 강연 · 화면 녹화)', '정지 슬라이드 오탐 방지 (선명도 40, 정지 25%, -40dB)'],
+    ['shorts_podcast (쇼츠 · 팟캐스트)', '타이트한 무음 컷 + 음성 기준 (-16 LUFS, 무음비율 8%)'],
+    ['세부 9개 임계값 직접 편집', '/qc.html의 접이식 편집기에서 9개 수치를 직접 저장(config/qc_policy.json 영속화)'],
+    ['DaVinci Resolve 18+ 가져오기', 'File → Import → Timeline... 으로 {project_id}_resolve.fcpxml 불러오기 (30fps 마커 정렬)']
+];
+
+const OPS_BLOCKS = [
+    { title: '1. SQLite WAL 안전 온라인 백업', desc: 'DB + 정책 + 프로젝트 + 리포트를 무결성 검증과 함께 백업합니다.', cmd: 'python tools/backup_restore.py backup --dest D:\\FlowForge_Backups\\20261223' },
+    { title: '2. 무결성 검증 후 안전 복원', desc: '서비스 중지 후 PRAGMA integrity_check 통과본만 복원합니다.', cmd: 'docker compose stop api worker\npython tools/backup_restore.py restore --src D:\\FlowForge_Backups\\20261223\ndocker compose up -d' },
+    { title: '3. 오래된 임시·잠금 파일 미리보기', desc: '기본값은 dry-run으로 삭제 대상만 안전하게 출력합니다.', cmd: 'python tools/cleanup_outputs.py --days 30' },
+    { title: '4. 확인 후 실제 디스크 정리 적용', desc: '--apply 옵션을 명시할 때만 오래된 .tmp/.lock 파일을 삭제합니다.', cmd: 'python tools/cleanup_outputs.py --days 30 --apply' }
+];
+
+const FAQS = [
+    ['Android 앱에서 PC 서버에 연결되지 않습니다.', 'PC와 폰이 같은 Wi-Fi인지 확인하고, Windows 방화벽에서 포트 3100(Docker) 또는 8200(EXE)을 허용하세요. 외부망에서는 Tailscale VPN 주소(100.x.x.x 또는 tailscale serve HTTPS)를 입력하세요.'],
+    ['Windows EXE 실행 시 SmartScreen 경고가 뜹니다.', '추가 정보 → 실행을 누르거나 PowerShell에서 Unblock-File -Path .\\FlowForgeAIStudio_v1.8.0.exe 실행 후 구동하세요.'],
+    ['렌더 요청 시 HTTP 409 에러가 발생합니다.', '동일 프로젝트가 이미 queued 또는 processing 상태일 때 중복 실행을 방지하는 안전 보호 기능입니다. 다른 프로젝트는 다중 워커로 동시 렌더할 수 있습니다.'],
+    ['PPT 강연/화면 녹화 영상에서 QC 선명도·정지 프레임이 FAIL 됩니다.', '/qc.html 상단의 QC 정책 프리셋에서 lecture_slides(PPT 강연 · 화면 녹화)를 선택하고 프리셋 적용을 누른 뒤 재측정하세요.'],
+    ['단독 EXE에서 자막 자동 추출(STT)이 안 됩니다.', '단독 EXE는 배포 용량 최적화를 위해 faster-whisper가 미번들 상태입니다. 오프라인 STT 자동 자막 추출은 Docker Compose(docker compose up -d) 환경을 권장합니다.'],
+    ['Whisper 모델 캐시가 손상되었을 때 복구 방법은?', 'data/models/huggingface/hub/models--Systran--faster-whisper-* 폴더를 삭제한 뒤 STT를 1회 다시 실행하면 자동으로 재다운로드됩니다.']
+];
+
+let toastTimer = null;
+function showToast(msg) {
+    const el = document.getElementById('guideToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+
+async function copyText(text, msg) {
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToast(msg);
+            return;
+        }
+    } catch (_) {}
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+        document.execCommand('copy');
+        showToast(msg);
+    } catch (_) {
+        showToast('클립보드 복사가 차단되었습니다. HTML 다운로드 버튼을 이용해 주세요.');
+    } finally {
+        document.body.removeChild(ta);
+    }
+}
+
+function createCmdBox(labelText, cmdText) {
+    const box = document.createElement('div');
+    box.className = 'cmd-box';
+    const head = document.createElement('div');
+    head.className = 'cmd-head';
+    const lbl = document.createElement('span');
+    lbl.textContent = labelText;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'secondary no-print';
+    btn.style.cssText = 'padding:0.2rem 0.55rem;font-size:0.75rem;';
+    btn.textContent = '복사';
+    btn.addEventListener('click', () => copyText(cmdText, `명령어 복사 완료: ${labelText}`));
+    head.append(lbl, btn);
+    const pre = document.createElement('pre');
+    pre.className = 'cmd';
+    pre.textContent = cmdText;
+    box.append(head, pre);
+    return box;
+}
+
+function renderAllGuideData() {
+    const installGrid = document.getElementById('installGrid');
+    installGrid.replaceChildren();
+    for (const card of INSTALL_CARDS) {
+        const el = document.createElement('article');
+        el.className = 'subcard';
+        const h3 = document.createElement('h3');
+        h3.textContent = card.title;
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.textContent = card.desc;
+        const ol = document.createElement('ol');
+        ol.style.cssText = 'padding-left:1.15rem;margin:0.5rem 0;font-size:0.84rem;color:#cbd5e1;';
+        for (const s of card.steps) {
+            const li = document.createElement('li');
+            li.textContent = s;
+            ol.appendChild(li);
+        }
+        el.append(h3, p, ol, createCmdBox(card.cmdLabel, card.cmd));
+        installGrid.appendChild(el);
+    }
+
+    const envBody = document.getElementById('envTableBody');
+    envBody.replaceChildren();
+    for (const [k, d, desc] of ENV_ROWS) {
+        const tr = document.createElement('tr');
+        const td1 = document.createElement('td');
+        td1.style.cssText = 'font-family:monospace;color:var(--accent);font-weight:700;';
+        td1.textContent = k;
+        const td2 = document.createElement('td');
+        td2.style.fontFamily = 'monospace';
+        td2.textContent = d;
+        const td3 = document.createElement('td');
+        td3.className = 'muted';
+        td3.textContent = desc;
+        tr.append(td1, td2, td3);
+        envBody.appendChild(tr);
+    }
+
+    const wfGrid = document.getElementById('workflowGrid');
+    wfGrid.replaceChildren();
+    for (const w of WORKFLOW_STEPS) {
+        const el = document.createElement('article');
+        el.className = 'subcard';
+        const h3 = document.createElement('h3');
+        h3.textContent = w.title;
+        const ul = document.createElement('ul');
+        ul.style.cssText = 'padding-left:1.15rem;margin:0.4rem 0 0 0;font-size:0.85rem;color:#cbd5e1;';
+        for (const item of w.items) {
+            const li = document.createElement('li');
+            li.textContent = item;
+            ul.appendChild(li);
+        }
+        el.append(h3, ul);
+        wfGrid.appendChild(el);
+    }
+
+    const fGrid = document.getElementById('foldersGrid');
+    fGrid.replaceChildren();
+    for (const f of FOLDER_CARDS) {
+        const el = document.createElement('article');
+        el.className = 'subcard';
+        const h3 = document.createElement('h3');
+        h3.textContent = f.title;
+        const ul = document.createElement('ul');
+        ul.style.cssText = 'padding-left:1.15rem;margin:0.4rem 0 0 0;font-size:0.85rem;color:#cbd5e1;';
+        for (const item of f.items) {
+            const li = document.createElement('li');
+            li.textContent = item;
+            ul.appendChild(li);
+        }
+        el.append(h3, ul);
+        fGrid.appendChild(el);
+    }
+
+    const qmGrid = document.getElementById('qcMetricsGrid');
+    qmGrid.replaceChildren();
+    for (const [name, detail] of QC_METRICS) {
+        const el = document.createElement('article');
+        el.className = 'subcard';
+        const h3 = document.createElement('h3');
+        h3.textContent = name;
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.style.margin = '0';
+        p.textContent = detail;
+        el.append(h3, p);
+        qmGrid.appendChild(el);
+    }
+
+    const qpGrid = document.getElementById('qcPresetsGrid');
+    qpGrid.replaceChildren();
+    for (const [name, detail] of QC_PRESETS) {
+        const el = document.createElement('article');
+        el.className = 'subcard';
+        const h3 = document.createElement('h3');
+        h3.textContent = name;
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.style.margin = '0';
+        p.textContent = detail;
+        el.append(h3, p);
+        qpGrid.appendChild(el);
+    }
+
+    const opsGrid = document.getElementById('opsGrid');
+    opsGrid.replaceChildren();
+    for (const o of OPS_BLOCKS) {
+        const el = document.createElement('article');
+        el.className = 'subcard';
+        const h3 = document.createElement('h3');
+        h3.textContent = o.title;
+        const p = document.createElement('p');
+        p.className = 'muted';
+        p.style.margin = '0';
+        p.textContent = o.desc;
+        el.append(h3, p, createCmdBox('CLI 명령어', o.cmd));
+        opsGrid.appendChild(el);
+    }
+
+    renderFaqs('');
+}
+
+function renderFaqs(query) {
+    const list = document.getElementById('faqList');
+    if (!list) return;
+    list.replaceChildren();
+    const q = (query || '').trim().toLowerCase();
+    const matched = FAQS.filter(([question, answer]) =>
+        !q || question.toLowerCase().includes(q) || answer.toLowerCase().includes(q)
+    );
+    if (!matched.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = '검색 결과가 없습니다.';
+        list.appendChild(empty);
+        return;
+    }
+    for (const [question, answer] of matched) {
+        const det = document.createElement('details');
+        det.className = 'faq';
+        const sum = document.createElement('summary');
+        sum.textContent = question;
+        const p = document.createElement('p');
+        p.textContent = answer;
+        det.append(sum, p);
+        list.appendChild(det);
+    }
+}
+
+let showAllMode = false;
+function toggleAllSections() {
+    showAllMode = !showAllMode;
+    document.getElementById('viewModeLabel').textContent = showAllMode ? '전체 펼침 모드' : '탭 모드';
+    const panels = document.querySelectorAll('.tab-panel');
+    if (showAllMode) {
+        panels.forEach(p => p.classList.remove('hidden'));
+    } else {
+        const activeBtn = document.querySelector('.tab-btn[aria-selected="true"]');
+        const activeTab = activeBtn ? activeBtn.dataset.tab : 'install';
+        panels.forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + activeTab));
+    }
+    if (window.FlowForgeBackToTop) window.FlowForgeBackToTop.updateVisibility();
+}
+
+function downloadGuideHtml() {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'FlowForge_AI_Studio_v1.8.0_User_Manual.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('FlowForge_AI_Studio_v1.8.0_User_Manual.html 다운로드를 시작했습니다.');
+}
+
+function copyFullHtml() {
+    copyText('<!DOCTYPE html>\n' + document.documentElement.outerHTML, '전체 반응형 HTML 매뉴얼이 클립보드에 복사되었습니다.');
+}
+
+function copyMarkdownManual() {
+    const md = [
+        '# FlowForge AI Studio v1.8.0 사용 설명서 및 설치 가이드',
+        '',
+        '## 1. 설치 방법',
+        '- Docker Compose(권장): `cp .env.example .env && docker compose up -d --build` → http://localhost:3100',
+        '- Windows 단독 EXE: `FlowForgeAIStudio_v1.8.0.exe` 실행 → http://127.0.0.1:8200',
+        '- Android 앱: `FlowForgeAIStudio_v1.8.0.apk` 설치 후 PC LAN IP(`http://<PC_IP>:3100`) 입력',
+        '',
+        '## 2. 사용 순서',
+        '1. 프로젝트 생성 & AI 대본/스토리보드 (LM Studio / Gemini / 웹 브릿지)',
+        '2. 영상 업로드 & Whisper STT 자막 추출 (tiny/base/small) · BGM 덕킹',
+        '3. 다중 워커 렌더 & 6대 실측 QC 자동 보정 (/qc.html 프리셋 4종 · 9개 세부 편집)',
+        '4. 최종 검수 플레이어(/review.html) & DaVinci Resolve FCPXML 내보내기',
+        '',
+        '## 3. 운영 CLI',
+        '- 백업: `python tools/backup_restore.py backup --dest <폴더>`',
+        '- 복원: `python tools/backup_restore.py restore --src <폴더>`',
+        '- 정리: `python tools/cleanup_outputs.py --days 30` (실제 삭제 시 `--apply`)'
+    ].join('\n');
+    copyText(md, 'Markdown 매뉴얼 요약이 클립보드에 복사되었습니다.');
+}
+
+function initGuide() {
+    renderAllGuideData();
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            showAllMode = false;
+            document.getElementById('viewModeLabel').textContent = '탭 모드';
+            const target = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + target));
+            if (window.FlowForgeBackToTop) window.FlowForgeBackToTop.updateVisibility();
+        });
+    });
+    const faqInput = document.getElementById('faqSearch');
+    if (faqInput) {
+        faqInput.addEventListener('input', e => renderFaqs(e.target.value));
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+}
+initGuide();
+</script>
+</body>
+</html>

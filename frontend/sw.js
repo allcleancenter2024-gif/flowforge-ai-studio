@@ -1,10 +1,12 @@
-const CACHE_NAME = 'flowforge-shell-v1.8';
+const CACHE_NAME = 'flowforge-shell-v1.8.1';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/qc.html',
   '/review.html',
+  '/guide.html',
   '/jobs-live.js',
+  '/back-to-top.js',
   '/manifest.json',
   '/icon.svg',
 ];

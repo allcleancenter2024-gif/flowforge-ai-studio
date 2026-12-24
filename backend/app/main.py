@@ -844,3 +844,20 @@ def api_download_apk():
         media_type="application/vnd.android.package-archive",
         filename=deps["apk_filename"],
     )
+
+
+@app.get("/api/guide/download")
+def api_download_guide():
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    candidates = [
+        os.path.join(repo_root, "frontend", "guide.html"),
+        os.path.join(os.getcwd(), "frontend", "guide.html"),
+    ]
+    guide_path = next((p for p in candidates if os.path.isfile(p)), None)
+    if not guide_path:
+        raise HTTPException(status_code=404, detail="User manual HTML file not found.")
+    return FileResponse(
+        guide_path,
+        media_type="text/html; charset=utf-8",
+        filename=f"FlowForge_AI_Studio_v{VERSION}_User_Manual.html",
+    )

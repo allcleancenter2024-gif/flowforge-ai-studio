@@ -536,6 +536,25 @@
     });
 
     document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+    // Automatic floating "Back to Top" button when page is long & scrolled
+    (function initBackToTop() {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "↑ 위로 가기";
+      btn.setAttribute("aria-label", "페이지 맨 위로 이동");
+      btn.className = "no-print fixed right-4 bottom-5 z-50 px-3.5 py-2 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg cursor-pointer hidden";
+      function update() {
+        const longPage = document.documentElement.scrollHeight > window.innerHeight * 1.15;
+        const scrolled = (window.scrollY || window.pageYOffset || 0) > 200;
+        btn.classList.toggle("hidden", !(longPage && scrolled));
+      }
+      btn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+      window.addEventListener("scroll", update, { passive: true });
+      window.addEventListener("resize", update, { passive: true });
+      document.body.appendChild(btn);
+      update();
+    })();
   </script>
 </body>
 </html>

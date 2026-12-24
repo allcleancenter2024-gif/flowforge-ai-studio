@@ -41,3 +41,17 @@ def test_system_dependencies_and_download_apk_route(client, tmp_path, monkeypatc
     assert found.status_code == 200
     assert found.headers["content-type"] == "application/vnd.android.package-archive"
     assert found.content.startswith(b"PK\x03\x04")
+
+
+def test_guide_download_endpoint_and_back_to_top_integration(client):
+    root = Path(__file__).resolve().parents[1]
+    for page in ("index.html", "qc.html", "review.html", "guide.html"):
+        text = (root / "frontend" / page).read_text(encoding="utf-8")
+        assert "back-to-top.js" in text
+        assert "guide.html" in text
+
+    res = client.get("/api/guide/download")
+    assert res.status_code == 200
+    assert "text/html" in res.headers["content-type"]
+    assert "FlowForge AI Studio" in res.text
+    assert "위로 가기" in (root / "frontend" / "back-to-top.js").read_text(encoding="utf-8")
